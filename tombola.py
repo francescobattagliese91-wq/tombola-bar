@@ -646,7 +646,7 @@ aside{background:var(--dark);padding:18px;display:flex;flex-direction:column;gap
 #sm{font-size:22px;font-weight:700;line-height:1.2}#it{opacity:.9}#prev{display:flex;gap:8px;justify-content:center;margin-top:8px}#prev span{background:var(--red);border-radius:20px;min-width:42px;font-weight:700;font-size:19px;padding:3px 8px}
 #draw{min-height:72px;font-size:24px;flex:none}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.r>button{flex:1}
 .pz{list-style:none;margin:0;padding:0}.pz li{display:flex;gap:10px;padding:5px 10px;border-radius:8px}.pz .now{background:var(--sun);color:var(--ink);font-weight:700}.pz .done{opacity:.75}.pz span:first-child{flex:none}.pz span:last-child{margin-left:auto;text-align:right}
-details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}form{display:grid;gap:10px;margin-top:8px}label{display:grid;gap:3px;font-size:15px}label.k{display:flex;gap:10px;align-items:center}
+details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;font-weight:700;min-height:32px}form{display:grid;gap:10px;margin-top:8px}label{display:grid;gap:3px;font-size:15px}#vb{display:grid;gap:12px;margin-top:8px}select{font:inherit;font-size:16px;height:44px;border:0;border-radius:8px;padding:0 10px;width:100%;color:var(--ink);background:#fff}input[type=range]{padding:0!important;background:none!important;accent-color:var(--sun)}label.k{display:flex;gap:10px;align-items:center}
 #pl{list-style:none;margin:8px 0;padding:0}#pl li{display:flex;align-items:center;gap:6px;padding:3px 0}#pl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pl .x{opacity:.6}#pl button{min-height:34px;padding:0 11px}#pl b{min-width:1.4em;text-align:center}
 #win{position:fixed;inset:0;background:var(--sun);color:var(--ink);display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:4vh 4vw;overflow:auto;z-index:5}
 #win h1{font-size:min(20vh,15vw)}#wn{font-size:32px;font-weight:700}#wc{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
@@ -666,6 +666,7 @@ details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;fon
 <label class="k" id="spd">Un numero ogni<input id="sec" type="number" min="3" max="60" value="8" style="width:76px">secondi</label>
 <ul class="pz" id="pz"></ul>
 <details id="dp" open><summary id="ps"></summary><form id="ad" class="r"><input id="an" maxlength="18" placeholder="Nome giocatore" aria-label="Nome giocatore" autocomplete="off" required style="flex:1"><input id="ac" type="number" min="0" max="24" value="1" aria-label="Numero di cartelle" style="width:70px"><button class="go">Aggiungi</button></form><ul id="pl"></ul><button id="ko" hidden>Togli chi non è collegato</button><button id="kz" hidden>Azzera le cartelle di tutti</button></details>
+<details><summary>Voce</summary><div id="vb"><label>Voce<select id="vs"></select></label><label>Velocità<input id="vr" type="range" min="0.6" max="1.3" step="0.05"></label><label class="k"><input id="vm" type="checkbox">Leggi anche la smorfia</label><button id="vt" class="go">Prova la voce</button></div></details>
 <details><summary>Premi e impostazioni</summary><form id="cfg"></form></details>
 <div class="r"><button id="new">Nuova partita</button><button id="full">Schermo intero</button></div></aside></div>
 <div id="win" hidden><h1></h1><div id="wn"></div><div id="wc"></div><button id="ok">Continua</button></div>
@@ -2981,7 +2982,16 @@ const op=(o,b)=>post('/api/host',{k:K,op:o,...b}).catch(()=>{$('off').hidden=fal
 const board=$('board'),cell={};
 for(let n=1;n<=90;n++){const c=el('div','',n),r=Math.floor((n-1)/10),k=(n-1)%10;c.style.gridRow=r+1+Math.floor(r/3);c.style.gridColumn=k+1+(k>4?1:0);board.append(c);cell[n]=c}
 function qr(box,t){if(box.dataset.t===t)return;box.dataset.t=t;const q=qrcode(0,'M');q.addData(unescape(encodeURIComponent(t)));q.make();box.querySelector('.b').innerHTML=q.createSvgTag({cellSize:8,margin:24,scalable:true})}
-function say(t){if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';u.rate=.9;const v=speechSynthesis.getVoices().find(v=>/^it/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}
+// Voce: scelta e ricordata su questo dispositivo
+const VS={name:'',rate:.9,sm:true};try{Object.assign(VS,JSON.parse(localStorage.getItem('tombola-voce'))||{})}catch(e){}
+const rank=v=>/premium|enhanced|ottimizzat|avanzat|natural|neural|siri/i.test(v.name+v.voiceURI)?0:/google/i.test(v.name)?1:/federica|emma|paola|luca|alice|elsa|isabella|diego|cosimo/i.test(v.name)?2:/eddy|flo|grandma|grandpa|nonn|reed|rocko|sandy|shelley/i.test(v.name)?4:3;
+const voices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^it\b/i.test(v.lang)).sort((a,b)=>rank(a)-rank(b)):[];
+const ACC=[[/totano/gi,'tòtano'],[/nacchere/gi,'nàcchere']];
+function say(t,force){if(!(voice||force)||!window.speechSynthesis)return;for(const[a,b]of ACC)t=t.replace(a,b);const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';u.rate=VS.rate;const l=voices(),v=l.find(v=>v.voiceURI===VS.name)||l[0];if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}
+function voiceList(){const l=voices(),s=$('vs');s.replaceChildren(...l.map(v=>{const o=el('option','',v.name);o.value=v.voiceURI;return o}));if(!l.length)s.append(el('option','','Nessuna voce italiana trovata'));s.disabled=!l.length;s.value=(l.find(v=>v.voiceURI===VS.name)||l[0]||{}).voiceURI||s.value}
+function voiceSet(){$('vr').value=VS.rate;$('vm').checked=VS.sm;const keep=()=>{try{localStorage.setItem('tombola-voce',JSON.stringify(VS))}catch(e){}},test=()=>say('Sessantasette, sei sette.'+(VS.sm?' Il totano nella chitarra.':''),true);
+ $('vs').onchange=()=>{VS.name=$('vs').value;keep();test()};$('vr').onchange=()=>{VS.rate=+$('vr').value;keep();test()};$('vm').onchange=()=>{VS.sm=$('vm').checked;keep()};$('vt').onclick=test;voiceList();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=voiceList}
+voiceSet();
 const over=()=>D.stage>=D.prizes.length||D.drawn.length>=90;
 async function next(){if(busy||!D||over()||!D.players.some(p=>p.n))return;if(!$('pq').hidden)return;if(D.alert){await op('ok');return}busy=true;await op('draw',{seen:D.drawn.length});busy=false}
 function plan(){clearTimeout(timer);if(auto&&D&&!D.alert&&!over())timer=setTimeout(next,Math.max(3,+$('sec').value||8)*1000)}
@@ -2998,7 +3008,7 @@ let sure;$('new').onclick=()=>{const b=$('new');if(D.drawn.length&&!over()&&!sur
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();next()}});
 function form(){const c=D.cfg,f=$('cfg'),inp=(id,t,v,type)=>{const l=el('label',type==='checkbox'?'k':''),i=el('input');i.id=id;i.type=type||'text';if(type==='checkbox'){i.checked=v;l.append(i,t)}else{i.value=v;l.append(t,i)}f.append(l);return i};
  ['ambo','terna','quaterna','cinquina','tombola','tombolino'].forEach((n,i)=>inp('p'+i,'Premio per '+n,c.prizes[i]).maxLength=40);
- inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('so','Mostra e leggi la smorfia',c.smorfia,'checkbox');
+ inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('so','Mostra la smorfia',c.smorfia,'checkbox');
  inp('as','Le cartelle le assegno io (il cliente mette solo il nome)',c.assign,'checkbox');const m=inp('mx','Se le sceglie il cliente: massimo per telefono',c.max,'number');m.min=1;m.max=24;inp('ss','Nome del Wi‑Fi (per il codice di accesso)',c.ssid).maxLength=32;inp('wp','Password del Wi‑Fi dei clienti',c.wifi).maxLength=63;
  f.onsubmit=e=>e.preventDefault();f.onchange=()=>op('cfg',{max:$('mx').value,ssid:$('ss').value,wifi:$('wp').value,prizes:[0,1,2,3,4,5].map(i=>$('p'+i).value),tombolino:$('tb').checked,smorfia:$('so').checked,assign:$('as').checked})}
 function draw(){
@@ -3018,7 +3028,7 @@ function draw(){
  $('win').hidden=!D.alert;const w=D.wins[D.wins.length-1];
  if(D.alert&&w){$('win').querySelector('h1').textContent=D.prizes[w.stage].name+'!';const nm=[...new Set(w.who.map(x=>x.name))];$('wn').textContent=nm.join(', ')+(w.prize?' – '+w.prize:'');const s=new Set(D.drawn);
   $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table');t.append(el('caption','','Cartella n. '+x.card+' di '+x.name));x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
- const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on){const dg=last>10?', '+String(last).split('').join(' '):'';say(last+dg+(D.smorfia?'. '+SM[last-1][1]:'')+(D.alert&&w?'. '+D.prizes[w.stage].name+' per '+[...new Set(w.who.map(x=>x.name))].join(' e ')+'!':''))}
+ const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on){const dg=last>10?', '+String(last).split('').join(' '):'';say(last+dg+(D.smorfia&&VS.sm?'. '+SM[last-1][1]:'')+(D.alert&&w?'. '+D.prizes[w.stage].name+' per '+[...new Set(w.who.map(x=>x.name))].join(' e ')+'!':''))}
  const go=spoken!==tag||draw.al!==D.alert;spoken=tag;draw.al=D.alert;if(go)plan();
 }
 let es,heard=0,shown='',lost=0,bk=0;
