@@ -672,7 +672,7 @@ details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;fon
 <label class="k" id="spd">Un numero ogni<input id="sec" type="number" min="3" max="60" value="8" style="width:76px">secondi</label>
 <ul class="pz" id="pz"></ul>
 <details id="dp" open><summary id="ps"></summary><form id="ad" class="r"><input id="an" maxlength="18" placeholder="Nome giocatore" aria-label="Nome giocatore" autocomplete="off" required style="flex:1"><input id="ac" type="number" min="0" max="24" value="1" aria-label="Numero di cartelle" style="width:70px"><button class="go">Aggiungi</button></form><ul id="pl"></ul><button id="ko" hidden>Togli chi non è collegato</button><button id="kz" hidden>Azzera le cartelle di tutti</button></details>
-<details><summary>Voce</summary><div id="vb"><label>Voce<select id="vs"></select></label><label>Velocità<input id="vr" type="range" min="0.6" max="1.3" step="0.05"></label><label class="k"><input id="vm" type="checkbox">Leggi anche la smorfia</label><button id="vt" class="go">Prova la voce</button></div></details>
+<details><summary>Voce</summary><div id="vb"><label>Personaggio<select id="vc"></select></label><label>Voce di base<select id="vs"></select></label><label>Velocità<input id="vr" type="range" min="0.6" max="1.3" step="0.05"></label><label class="k"><input id="vm" type="checkbox">Leggi anche la smorfia</label><label class="k"><input id="vj" type="checkbox">Battute ogni tanto</label><button id="vt" class="go">Prova la voce</button></div></details>
 <details><summary>Premi e impostazioni</summary><form id="cfg"></form></details>
 <div class="r"><button id="new">Nuova partita</button><button id="full">Schermo intero</button></div></aside></div>
 <div id="win" hidden><h1></h1><div id="wn"></div><div id="wc"></div><button id="ok">Continua</button></div>
@@ -2993,13 +2993,23 @@ const board=$('board'),cell={};
 for(let n=1;n<=90;n++){const c=el('div','',n),r=Math.floor((n-1)/10),k=(n-1)%10;c.style.gridRow=r+1+Math.floor(r/3);c.style.gridColumn=k+1+(k>4?1:0);board.append(c);cell[n]=c}
 function qr(box,t){if(box.dataset.t===t)return;box.dataset.t=t;const q=qrcode(0,'M');q.addData(unescape(encodeURIComponent(t)));q.make();box.querySelector('.b').innerHTML=q.createSvgTag({cellSize:8,margin:24,scalable:true})}
 // Voce: scelta e ricordata su questo dispositivo
-const VS={name:'',rate:.9,sm:true};try{Object.assign(VS,JSON.parse(localStorage.getItem('tombola-voce'))||{})}catch(e){}
+const VS={name:'',rate:.9,sm:true,chi:'matto',batt:true};try{Object.assign(VS,JSON.parse(localStorage.getItem('tombola-voce'))||{})}catch(e){}
 const rank=v=>/premium|enhanced|ottimizzat|avanzat|natural|neural|siri/i.test(v.name+v.voiceURI)?0:/google/i.test(v.name)?1:/federica|emma|paola|luca|alice|elsa|isabella|diego|cosimo/i.test(v.name)?2:/eddy|flo|grandma|grandpa|nonn|reed|rocko|sandy|shelley/i.test(v.name)?4:3;
 const voices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^it\b/i.test(v.lang)).sort((a,b)=>rank(a)-rank(b)):[];
-const ACC=[[/totano/gi,'tòtano'],[/nacchere/gi,'nàcchere']];
-function say(t,force){if(!(voice||force)||!window.speechSynthesis)return;for(const[a,b]of ACC)t=t.replace(a,b);const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';u.rate=VS.rate;const l=voices(),v=l.find(v=>v.voiceURI===VS.name)||l[0];if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}
+const ACC=[[/totano/gi,'tòtano'],[/nacchere/gi,'nàcchere'],[/\bbotte\b/gi,'bòtte'],[/\bcollo\b/gi,'còllo']];
+const pick=a=>a[Math.floor(Math.random()*a.length)],rn=(a,b)=>a+Math.random()*(b-a);
+// Personaggi: altezza e velocita' della voce (e, per alcuni, un modo di parlare)
+const CHI={normale:['Normale',()=>[1,1]],matto:['Il Matto (cambia sempre)',()=>[rn(.3,1.9),rn(.8,1.25)]],nonna:['La nonna',()=>[1.45,.78]],orco:['L’orco',()=>[.1,.75]],folletto:['Il folletto',()=>[2,1.35]],ubriaco:['’O mbriaco',()=>[rn(.45,.95),rn(.5,.75)]],cronista:['Il telecronista',()=>[1.25,1.35]],cantilena:['La cantilena',(i)=>[i%2?1.75:.75,.95]]};
+const BATT=['Chi ce l’ha? Chi ce l’ha?','Mamma mia, che numero!','Scuotete il panariello!','Piano, piano, non spingete!','E qualcuno già suda!','Occhio alla cartella!','Questo lo aspettavano in tanti!','Zitti tutti, che qua si vince!'];
+const FATTE=['E chi lo ferma più!','Che fortuna sfacciata!','Fate un applauso!','E gli altri muti!','Offre da bere a tutti! Scherzo.'];
+function say(parts,force){if(!(voice||force)||!window.speechSynthesis)return;const l=voices(),c=CHI[VS.chi]||CHI.normale;let v=l.find(v=>v.voiceURI===VS.name)||(VS.chi==='nonna'&&l.find(v=>/grandma|nonna/i.test(v.name)))||l[0];
+ if(VS.chi==='cantilena')parts=parts.flatMap(p=>p.split(/(?<=[,.!?]) | (?=\S+ \S+$)/));speechSynthesis.cancel();parts.filter(Boolean).forEach((t,i)=>{for(const[a,b]of ACC)t=t.replace(a,b);const u=new SpeechSynthesisUtterance(t),[p,r]=c[1](i);u.lang='it-IT';u.pitch=p;u.rate=Math.max(.4,Math.min(2,r*VS.rate/.9*(VS.chi==='normale'?.9:.95)));if(v)u.voice=v;speechSynthesis.speak(u)})}
+function phrase(n,prize,who,sm){const dg=n>10?String(n).split('').join(' '):'',a=[];
+ a.push(VS.chi==='cronista'?'Attenzione! Attenzione! È il '+n+'!':VS.chi==='ubriaco'?'Ehm… '+n+'. Credo.':n+(dg?', '+dg:'')+'.');if(sm&&VS.sm)a.push(SM[n-1][1]+'.');
+ if(prize)a.push(prize+' per '+who+'!',VS.batt?pick(FATTE):'');else if(VS.batt)a.push(n===22?'È uscito il matto! Eccomi qua!':Math.random()<.3?pick(BATT):'');return a}
 function voiceList(){const l=voices(),s=$('vs');s.replaceChildren(...l.map(v=>{const o=el('option','',v.name);o.value=v.voiceURI;return o}));if(!l.length)s.append(el('option','','Nessuna voce italiana trovata'));s.disabled=!l.length;s.value=(l.find(v=>v.voiceURI===VS.name)||l[0]||{}).voiceURI||s.value}
-function voiceSet(){$('vr').value=VS.rate;$('vm').checked=VS.sm;const keep=()=>{try{localStorage.setItem('tombola-voce',JSON.stringify(VS))}catch(e){}},test=()=>say('Sessantasette, sei sette.'+(VS.sm?' Il totano nella chitarra.':''),true);
+function voiceSet(){$('vr').value=VS.rate;$('vm').checked=VS.sm;$('vj').checked=VS.batt;$('vc').replaceChildren(...Object.entries(CHI).map(([k,c])=>{const o=el('option','',c[0]);o.value=k;return o}));$('vc').value=CHI[VS.chi]?VS.chi:'normale';const keep=()=>{try{localStorage.setItem('tombola-voce',JSON.stringify(VS))}catch(e){}},test=()=>say(phrase(pick([22,38,48,57,67,71,90]),'','',true),true);
+ $('vc').onchange=()=>{VS.chi=$('vc').value;keep();test()};$('vj').onchange=()=>{VS.batt=$('vj').checked;keep()};
  $('vs').onchange=()=>{VS.name=$('vs').value;keep();test()};$('vr').onchange=()=>{VS.rate=+$('vr').value;keep();test()};$('vm').onchange=()=>{VS.sm=$('vm').checked;keep()};$('vt').onclick=test;voiceList();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=voiceList}
 voiceSet();
 const over=()=>D.stage>=D.prizes.length||D.drawn.length>=90;
@@ -3038,7 +3048,7 @@ function draw(){
  $('win').hidden=!D.alert;const w=D.wins[D.wins.length-1];
  if(D.alert&&w){$('win').querySelector('h1').textContent=D.prizes[w.stage].name+'!';const nm=[...new Set(w.who.map(x=>x.name))];$('wn').textContent=nm.join(', ')+(w.prize?' – '+w.prize:'');const s=new Set(D.drawn);
   $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table'),cp=el('caption');cp.append(brand(),el('div','','Cartella n. '+x.card+' di '+x.name));t.append(cp);x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
- const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on){const dg=last>10?', '+String(last).split('').join(' '):'';say(last+dg+(D.smorfia&&VS.sm?'. '+SM[last-1][1]:'')+(D.alert&&w?'. '+D.prizes[w.stage].name+' per '+[...new Set(w.who.map(x=>x.name))].join(' e ')+'!':''))}
+ const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on)say(phrase(last,D.alert&&w?D.prizes[w.stage].name:'',w?[...new Set(w.who.map(x=>x.name))].join(' e '):'',D.smorfia));
  const go=spoken!==tag||draw.al!==D.alert;spoken=tag;draw.al=D.alert;if(go)plan();
 }
 let es,heard=0,shown='',lost=0,bk=0;
