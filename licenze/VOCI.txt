@@ -1,0 +1,1 @@
+Le voci in public/voci sono state generate con il modello Kokoro-82M (licenza Apache 2.0) e poi elaborate.
