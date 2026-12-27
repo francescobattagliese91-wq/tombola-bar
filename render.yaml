@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tombola-bar
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python --version
+    startCommand: python tombola.py
+    envVars:
+      - key: TOMBOLA_PASSWORD   # password del tabellone, almeno 8 caratteri
+        sync: false
