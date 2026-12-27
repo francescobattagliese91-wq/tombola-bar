@@ -1,0 +1,83 @@
+// Cartelle, estrazione e controllo delle vincite.
+// ---------- cartelle ----------
+export const rnd = (n) => { const a = new Uint32Array(1), lim = 2 ** 32 - (2 ** 32 % n); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+export const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// cols: 9 liste di 1-3 numeri, 15 in tutto. Restituisce 3 righe da 9 (0 = vuota), 5 numeri per riga.
+function makeCard(cols) {
+  const free = [5, 5, 5], g = [0, 1, 2].map(() => Array(9).fill(0));
+  mix([...Array(9).keys()]).sort((a, b) => cols[b].length - cols[a].length).forEach((c) => {
+    const ns = [...cols[c]].sort((a, b) => a - b);
+    mix([0, 1, 2]).sort((a, b) => free[b] - free[a]).slice(0, ns.length).sort((a, b) => a - b)
+      .forEach((r, i) => { g[r][c] = ns[i]; free[r]--; });
+  });
+  return g;
+}
+
+// Una serie di 6 cartelle che contiene una volta sola tutti i numeri da 1 a 90.
+export function makeStrip() {
+  for (;;) {
+    const size = Array.from({ length: 6 }, () => Array(9).fill(1)), need = Array(6).fill(6);
+    let ok = true;
+    for (const [c, extra] of [[8, 5], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [0, 3]])
+      for (let k = 0; k < extra && ok; k++) {
+        const bag = [];
+        for (let i = 0; i < 6; i++) if (need[i] && size[i][c] < 3) for (let w = 0; w < need[i] ** 2; w++) bag.push(i);
+        if (!bag.length) { ok = false; break; }
+        const i = bag[rnd(bag.length)];
+        size[i][c]++; need[i]--;
+      }
+    if (!ok || need.some(Boolean)) continue;
+    const cards = Array.from({ length: 6 }, () => []);
+    for (let c = 0; c < 9; c++) {
+      const lo = c ? c * 10 : 1, hi = c === 8 ? 90 : c * 10 + 9;
+      const nums = mix(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i));
+      for (let i = 0; i < 6; i++) cards[i].push(nums.splice(0, size[i][c]));
+    }
+    return cards.map(makeCard);
+  }
+}
+
+// ---------- regole ----------
+export const blank = () => ({
+  game: hex(4), num: 1, players: {}, cards: {}, pool: [], serial: 0, drawn: [], stage: 0, wins: [], alert: false,
+  cfg: { max: 6, ssid: "", wifi: "", prizes: Array(6).fill(""), tombolino: false, smorfia: true, assign: true },
+});
+export const stages = (S) => (S.cfg.tombolino ? 6 : 5);
+export const clamp = (v, lo, hi) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
+export const text = (v, n) => String(v ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n);
+export const own = (o, k) => (typeof k === "string" && Object.hasOwn(o, k) ? o[k] : null);
+
+export function setCards(S, p, n) {
+  while (p.cards.length > n) delete S.cards[p.cards.pop()];
+  while (p.cards.length < n) {
+    if (!S.pool.length) S.pool = makeStrip();
+    const id = String(++S.serial);
+    S.cards[id] = S.pool.pop();
+    p.cards.push(id);
+  }
+}
+
+export function draw(S) {
+  const left = [];
+  for (let n = 1; n <= 90; n++) if (!S.drawn.includes(n)) left.push(n);
+  if (!left.length || S.stage >= stages(S) || !Object.keys(S.cards).length) return;
+  const n = left[rnd(left.length)], st = S.stage, who = [];
+  S.drawn.push(n);
+  S.alert = false;
+  const out = new Set(S.drawn);
+  const already = new Set(S.wins.filter((w) => w.stage >= 4).flatMap((w) => w.who.map((x) => x.card)));
+  for (const [pid, p] of Object.entries(S.players)) for (const card of p.cards) {
+    const grid = S.cards[card], hits = grid.map((r) => r.filter((x) => out.has(x)).length);
+    const rows = st < 4 ? [0, 1, 2].filter((r) => hits[r] >= st + 2) : [0, 1, 2];
+    if (st < 4 ? rows.length : hits[0] + hits[1] + hits[2] === 15 && !already.has(card))
+      who.push({ pid, name: p.name, card, rows, grid });
+  }
+  if (who.length) {
+    S.wins.push({ stage: st, prize: S.cfg.prizes[st], n, who });
+    S.stage++;
+    S.alert = true;
+  }
+}
+

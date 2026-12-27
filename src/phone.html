@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tombola</title>
+<style>
+:root{--red:#b5121b;--dark:#5e070d;--sun:#ffc82e;--ink:#2a0a0c;color-scheme:light}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--red);color:#fff;font:17px/1.4 "Avenir Next",Avenir,system-ui,Roboto,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+h1,.big,.c td,.num{font-family:Futura,"Avenir Next",system-ui,Roboto,sans-serif;font-weight:700}
+button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:48px;border:0;border-radius:12px;padding:0 18px;font-weight:700;background:var(--dark);color:#fff}
+button:disabled{opacity:.4}button.go{background:var(--sun);color:var(--ink)}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{max-width:560px;margin:auto;padding:16px 10px 60px}
+#join{padding:9vh 12px 0;display:grid;gap:20px}h1{font-size:52px;line-height:1;margin:0}
+#join p{margin:0}label{display:grid;gap:6px;font-weight:600}
+#name{background:#fff;color:var(--ink);border:0;border-radius:12px;padding:0 16px;height:54px;font-size:20px;width:100%}
+.step{display:flex;align-items:center;gap:14px}.step button{width:54px;font-size:26px;padding:0}.step b{font-size:30px;min-width:1.4em;text-align:center}
+.err{background:#fff;color:var(--red);font-weight:700;border-radius:10px;padding:10px 14px}
+header{position:sticky;top:0;z-index:2;background:var(--dark);padding:10px 14px}
+header>div{max-width:540px;margin:auto;display:flex;gap:14px;align-items:center}
+.big{background:var(--sun);color:var(--ink);border-radius:50%;width:78px;height:78px;flex:none;display:grid;place-items:center;font-size:40px}
+.info{flex:1}.info b{display:block;font-size:18px;line-height:1.2}.info small{font-size:14px;display:block}
+.last{display:flex;gap:6px;margin-top:5px}.last span{background:var(--red);border-radius:20px;min-width:32px;text-align:center;font-weight:700;font-size:15px;padding:2px 5px}
+.msg{border-radius:14px;padding:14px 16px;margin:0 0 14px;background:var(--dark)}.msg.win{background:var(--sun);color:var(--ink);text-align:center;font-size:19px}.msg.win strong{display:block;font:700 44px/1.1 Futura,"Avenir Next",sans-serif}
+.c{background:#fff;color:var(--ink);border-radius:12px;padding:8px;margin-bottom:14px}.c.won{box-shadow:0 0 0 5px var(--sun)}
+.c p{margin:0 4px 6px;display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.c table{width:100%;border-collapse:collapse;table-layout:fixed}.c td{border:1.5px solid var(--red);height:50px;padding:0;text-align:center;font-size:21px}
+.c td.e{background:#f6d3d0}.c td button{all:unset;box-sizing:border-box;width:100%;height:100%;display:grid;place-items:center;cursor:pointer}
+.c td button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.c td.on button{background:radial-gradient(circle closest-side,var(--sun) 88%,transparent 92%)}
+.c td.no button{animation:no .3s}@keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px}.sw input{width:24px;height:24px;accent-color:var(--sun)}
+#off{position:fixed;inset:auto 0 0;background:#fff;color:var(--red);font-weight:700;text-align:center;padding:12px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<main id="join" hidden><h1>Tombola</h1><p id="jt">Scrivi il tuo nome, scegli quante cartelle vuoi e sei in gioco.</p>
+<form id="f" style="display:grid;gap:20px"><label>Il tuo nome<input id="name" maxlength="18" autocomplete="given-name" required></label>
+<div id="jc"><b>Cartelle</b><div class="step"><button type="button" id="jm" aria-label="Una in meno">−</button><b id="jn">1</b><button type="button" id="jp" aria-label="Una in più">+</button></div></div>
+<div class="err" id="je" role="alert" hidden></div><button class="go" id="jb">Dammi le cartelle</button></form></main>
+<div id="play" hidden><header><div><div class="big" id="n">–</div><div class="info"><b id="t"></b><small id="s"></small><div class="last" id="l"></div></div></div></header>
+<main><div id="msg" aria-live="polite"></div>
+<div class="row" id="pre"><div class="step"><button id="cm" aria-label="Una cartella in meno">−</button><b id="cn"></b><button id="cp" aria-label="Una cartella in più">+</button></div><button id="re">Cambia cartelle</button></div>
+<div class="row" id="opt"><label class="sw"><input type="checkbox" id="auto">Segna i numeri da solo</label></div><div id="cards"></div></main></div>
+<div id="off" role="status" hidden>Collegamento perso. Controlla la connessione, riprovo da solo…</div>
+<script>
+const SM=`L'Italia|L'Italia;'A piccerella|La bambina;'A gatta|La gatta;'O puorco|Il maiale;'A mano|La mano;Chella ca guarda 'nterra|Quella che guarda a terra;'O vasetto|Il vasetto;'A Maronna|La Madonna;'A figliata|La figliata;'E fasule|I fagioli;'E surice|I topolini;'O surdato|Il soldato;Sant'Antonio|Sant'Antonio;'O mbriaco|L'ubriaco;'O guaglione|Il ragazzo;'O culo|Il sedere;'A disgrazia|La disgrazia;'O sanghe|Il sangue;'A resata|La risata;'A festa|La festa;'A femmena annura|La donna nuda;'O pazzo|Il pazzo;'O scemo|Lo sciocco;'E gguardie|Le guardie;Natale|Natale;Nanninella|Annina;'O cantero|Il vaso da notte;'E zizze|Il seno;'O pate d''e criature|Il padre dei bambini;'E palle d''o tenente|Le palle del tenente;'O padrone 'e casa|Il padrone di casa;'O capitone|Il capitone;L'anne 'e Cristo|Gli anni di Cristo;'A capa|La testa;L'aucelluzzo|L'uccellino;'E castagnelle|Le nacchere;'O monaco|Il monaco;'E mmazzate|Le botte;'A funa 'nganna|La corda al collo;'A paposcia|L'ernia;'O curtiello|Il coltello;'O ccafè|Il caffè;'Onna pereta fore 'o barcone|Donna Pereta al balcone;'E ccancelle|Le carceri;'O vino bbuono|Il vino buono;'E denare|I denari;'O muorto|Il morto;'O muorto che parla|Il morto che parla;'O piezzo 'e carne|Il pezzo di carne;'O ppane|Il pane;'O ciardino|Il giardino;'A mamma|La mamma;'O viecchio|Il vecchio;'O cappiello|Il cappello;'A museca|La musica;'A caruta|La caduta;'O scartellato|Il gobbo;'O paccotto|Il pacco;'E pile|I peli;'O lamento|Il lamento;'O cacciatore|Il cacciatore;'O muorto acciso|Il morto ammazzato;'A sposa|La sposa;'A sciammeria|La marsina;'O chianto|Il pianto;'E ddoie zetelle|Le due zitelle;'O totaro int''a chitarra|Il totano nella chitarra;'A zuppa cotta|La zuppa cotta;Sott'e 'ncoppa|Sottosopra;'O palazzo|Il palazzo;L'ommo 'e niente|L'uomo da niente;'A meraviglia|La meraviglia;'O spitale|L'ospedale;'A rotta|La grotta;Pulecenella|Pulcinella;'A funtana|La fontana;'E riavulille|I diavoletti;'A bella figliola|La bella ragazza;'O mariuolo|Il ladro;'A vocca|La bocca;'E sciure|I fiori;'A tavula 'mbandita|La tavola imbandita;'O maletiempo|Il maltempo;'A chiesa|La chiesa;Ll'aneme 'o priatorio|Le anime del purgatorio;'A puteca|La bottega;'E perucchie|I pidocchi;'E casecavalle|I caciocavalli;'A vecchia|La vecchia;'A paura|La paura`.split(';').map(x=>x.replace(/'/g,'’').split('|'));
+const $=i=>document.getElementById(i);
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error||'Errore');return d}
+
+const store={get(k){try{return localStorage.getItem('tombola-'+k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem('tombola-'+k):localStorage.setItem('tombola-'+k,v)}catch(e){}}};
+if('%%ASSIGN%%'){$('jc').hidden=true;$('jt').textContent='Scrivi il tuo nome: le cartelle te le assegna il banco.';$('jb').textContent='Entra'}
+const mineQr=/^#g=([\w-]{10,40})$/.exec(location.hash);if(mineQr){store.set('pid',mineQr[1]);history.replaceState(null,'','/')}
+let pid=store.get('pid'),es,D,heard=0,marks=new Set,mg='',jn=1,seenWin=null,built='';
+$('auto').checked=store.get('auto')==='1';
+function showJoin(){D=null;built='';$('play').hidden=true;$('join').hidden=false;$('off').hidden=true;$('name').value=store.get('name')||''}
+function open_(){if(es)es.close();if(!pid)return showJoin();heard=Date.now();es=new EventSource('/events?pid='+encodeURIComponent(pid));
+ es.onmessage=e=>{heard=Date.now();$('off').hidden=true;const d=JSON.parse(e.data);if(d.wait){$('off').textContent='Aspetto il tabellone…';$('off').hidden=false;return}$('off').textContent='Collegamento perso. Controlla la connessione, riprovo da solo…';if(d.gone){es.close();pid=null;store.set('pid',null);return showJoin()}D=d;draw()};
+ es.onerror=()=>{if(D||pid)$('off').hidden=false}}
+setInterval(()=>{if(pid&&Date.now()-heard>28000)open_()},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pid)open_()});
+function step(d){jn=Math.max(1,Math.min(12,jn+d));$('jn').textContent=jn}
+$('jm').onclick=()=>step(-1);$('jp').onclick=()=>step(1);
+$('f').onsubmit=async e=>{e.preventDefault();$('je').hidden=true;try{const name=$('name').value;const r=await post('/api/join',{name,n:jn});pid=r.pid;store.set('pid',pid);store.set('name',name);open_()}catch(x){$('je').textContent=x instanceof TypeError?'Non raggiungo il tabellone. Controlla la connessione.':x.message;$('je').hidden=false}};
+const act=(u,b)=>post(u,{pid,...b}).catch(()=>{});
+$('cm').onclick=()=>act('/api/cards',{n:D.want-1});$('cp').onclick=()=>act('/api/cards',{n:D.want+1});$('re').onclick=()=>act('/api/reroll');
+$('auto').onchange=()=>{store.set('auto',$('auto').checked?'1':'0');draw()};
+function saveMarks(){store.set('marks',mg+':'+[...marks].join(','))}
+function draw(){
+ $('join').hidden=true;$('play').hidden=false;
+ if(mg!==D.game){mg=D.game;seenWin=null;const m=(store.get('marks')||'').split(':');marks=new Set(m[0]===mg&&m[1]?m[1].split(',').map(Number):[])}
+ const out=new Set(D.drawn),last=D.drawn.at?D.drawn[D.drawn.length-1]:D.drawn[D.drawn.length-1],on=!!last,done=D.stage>=D.prizes.length,p=D.prizes[D.stage];
+ if($('auto').checked){D.drawn.forEach(n=>marks.add(n));saveMarks()}
+ $('n').textContent=last||'–';
+ $('t').textContent=done?'Partita finita':on?'Si gioca per: '+p.name:'Ciao '+D.name+'!';
+ $('s').textContent=done?'Aspetta la prossima partita':on?(p.what?'In palio: '+p.what:D.smorfia?SM[last-1][0]:''):'Aspettiamo che inizi la partita';
+ $('l').replaceChildren(...D.drawn.slice(-6,-1).reverse().map(n=>el('span','',n)));
+ $('pre').hidden=on||(D.assign&&!D.cards.length);$('cm').parentNode.hidden=D.assign;$('cn').textContent=D.cards.length;$('cm').disabled=D.want<2;$('cp').disabled=D.want>=D.max;$('opt').hidden=!D.cards.length;
+ const box=$('msg');box.replaceChildren();const w=D.wins[D.wins.length-1];
+ if(!D.cards.length)box.append(el('div','msg',!on?'Sei dentro! Chiedi al banco le tue cartelle: appariranno qui da sole.':'La partita è già iniziata: '+(D.want>1?'avrai le tue '+D.want+' cartelle alla prossima.':D.want?'avrai la tua cartella alla prossima.':'chiedi al banco le cartelle per la prossima.')));
+ if(w&&(D.alert||done)){const me=w.who.filter(x=>x.me),nm=D.prizes[w.stage].name;
+  if(me.length){const m=el('div','msg win');m.append(el('strong','',nm+'!'),el('span','','Hai vinto con la cartella n. '+me.map(x=>x.card).join(', ')+(w.what?'. Premio: '+w.what:'')+'. Fatti sentire!'+(w.who.length>me.length?' Il premio è diviso con altri.':'')));box.append(m)}
+  else box.append(el('div','msg',nm+' per '+[...new Set(w.who.map(x=>x.name))].join(', ')+'.'));
+  const k=D.wins.length;if(seenWin!==null&&seenWin!==k){scrollTo({top:0,behavior:'smooth'});if(me.length&&navigator.vibrate)navigator.vibrate([200,100,200,100,400])}}
+ seenWin=D.wins.length;
+ const key=D.game+D.cards.map(c=>c.id+c.g).join();
+ if(key!==built){built=key;$('cards').replaceChildren(...D.cards.map(c=>{const d=el('section','c');d.dataset.id=c.id;const h=el('p');h.append(el('span','','Cartella n. '+c.id),el('span','k'));const t=el('table');c.g.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const td=tr.insertCell();if(!n){td.className='e';return}td.dataset.n=n;const b=el('button','',n);b.onclick=()=>tap(n,td);td.append(b)})});d.append(h,t);return d}))}
+ const mine=new Set(D.wins.flatMap(x=>x.who.filter(y=>y.me).map(y=>y.card)));
+ document.querySelectorAll('.c').forEach(c=>{c.classList.toggle('won',mine.has(c.dataset.id));let k=0;c.querySelectorAll('td[data-n]').forEach(td=>{const m=marks.has(+td.dataset.n)&&out.has(+td.dataset.n);td.classList.toggle('on',m);td.firstChild.setAttribute('aria-pressed',m);k+=m});c.querySelector('.k').textContent=k+' su 15'})
+}
+function tap(n,td){if(!D.drawn.includes(n)){td.classList.remove('no');void td.offsetWidth;td.classList.add('no');return}if($('auto').checked)return;marks.has(n)?marks.delete(n):marks.add(n);saveMarks();draw()}
+const awake=()=>{if(!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake,{once:true});awake();
+open_();
+</script></body></html>
