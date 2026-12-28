@@ -41,7 +41,7 @@ export function makeStrip() {
 
 // ---------- regole ----------
 export const blank = () => ({
-  game: hex(4), num: 1, players: {}, cards: {}, pool: [], serial: 0, drawn: [], stage: 0, wins: [], alert: false,
+  game: hex(4), num: 1, players: {}, cards: {}, drawn: [], stage: 0, wins: [], alert: false,
   cfg: { max: 6, ssid: "", wifi: "", prizes: Array(6).fill(""), tombolino: false, smorfia: true, assign: true },
 });
 export const stages = (S) => (S.cfg.tombolino ? 6 : 5);
@@ -49,14 +49,41 @@ export const clamp = (v, lo, hi) => { const n = Math.trunc(Number(v)); return Nu
 export const text = (v, n) => String(v ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").trim().slice(0, n);
 export const own = (o, k) => (typeof k === "string" && Object.hasOwn(o, k) ? o[k] : null);
 
+// Catalogo fisso: la cartella n. 12 ha sempre gli stessi numeri, in tutte le partite.
+export const TOTAL = 600;
+export function catalog(S) {
+  if (Array.isArray(S.cat) && S.cat.length === TOTAL) return S.cat;
+  const cat = [];
+  while (cat.length < TOTAL) cat.push(...makeStrip());
+  for (const [id, g] of Object.entries(S.cards)) if (+id >= 1 && +id <= TOTAL) cat[id - 1] = g;   // partite gia' iniziate
+  S.cat = cat;
+  return cat;
+}
+export function give(S, p, id) {
+  S.cards[id] = catalog(S)[id - 1];
+  p.cards.push(String(id));
+}
+export function drop(S, p, id) {
+  p.cards = p.cards.filter((c) => c !== String(id));
+  delete S.cards[id];
+}
+export const free = (S) => { const a = []; for (let i = 1; i <= TOTAL; i++) if (!Object.hasOwn(S.cards, i)) a.push(i); return a; };
+
+// Porta il giocatore a n cartelle: aggiunge le prime libere o toglie le ultime date.
 export function setCards(S, p, n) {
-  while (p.cards.length > n) delete S.cards[p.cards.pop()];
-  while (p.cards.length < n) {
-    if (!S.pool.length) S.pool = makeStrip();
-    const id = String(++S.serial);
-    S.cards[id] = S.pool.pop();
-    p.cards.push(id);
+  while (p.cards.length > n) drop(S, p, p.cards.at(-1));
+  for (const id of free(S)) { if (p.cards.length >= n) break; give(S, p, id); }
+}
+
+// "7, 12 33" -> [7, 12, 33]; restituisce { error } se qualcuna non si puo' dare.
+export function wanted(S, v) {
+  const nums = [...new Set((String(v ?? "").match(/\d+/g) || []).map(Number))].slice(0, 30);
+  for (const n of nums) {
+    if (n < 1 || n > TOTAL) return { error: `La cartella ${n} non esiste: scegli da 1 a ${TOTAL}.` };
+    const o = Object.values(S.players).find((p) => p.cards.includes(String(n)));
+    if (o) return { error: `La cartella ${n} è già di ${o.name}.` };
   }
+  return { nums };
 }
 
 export function draw(S) {

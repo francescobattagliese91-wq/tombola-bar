@@ -72,7 +72,7 @@ def make_strip():
 
 # ---------- stato ----------
 def blank():
-    return {"game": secrets.token_hex(4), "num": 1, "players": {}, "cards": {}, "pool": [], "serial": 0,
+    return {"game": secrets.token_hex(4), "num": 1, "players": {}, "cards": {}, "cat": [],
             "drawn": [], "stage": 0, "wins": [], "alert": False,
             "cfg": {"max": 6, "ssid": "", "wifi": "", "prizes": [""] * 6, "tombolino": False, "smorfia": True, "assign": True}}
 
@@ -81,6 +81,7 @@ def load():
     try:
         with open(FILE, encoding="utf-8") as f:
             s = json.load(f)
+        s.setdefault("cat", [])
         if set(blank()) <= set(s) and set(blank()["cfg"]) <= set(s["cfg"]):
             return s
     except (OSError, ValueError, TypeError):
@@ -107,15 +108,54 @@ def changed(save=True):
     CV.notify_all()
 
 
+TOTAL = 600                              # catalogo fisso: la cartella n. 12 ha sempre gli stessi numeri
+
+
+def catalog():
+    if len(S["cat"]) != TOTAL:
+        cat = []
+        while len(cat) < TOTAL:
+            cat += make_strip()
+        for i, g in S["cards"].items():
+            if 1 <= int(i) <= TOTAL:
+                cat[int(i) - 1] = g
+        S["cat"] = cat
+    return S["cat"]
+
+
+def give(p, i):
+    S["cards"][str(i)] = catalog()[int(i) - 1]
+    p["cards"].append(str(i))
+
+
+def drop(p, i):
+    p["cards"].remove(str(i))
+    S["cards"].pop(str(i), None)
+
+
+def free():
+    return [i for i in range(1, TOTAL + 1) if str(i) not in S["cards"]]
+
+
 def set_cards(p, n):
+    """Porta il giocatore a n cartelle: aggiunge le prime libere o toglie le ultime date."""
     while len(p["cards"]) > n:
-        S["cards"].pop(p["cards"].pop(), None)
-    while len(p["cards"]) < n:
-        if not S["pool"]:
-            S["pool"] = make_strip()
-        S["serial"] += 1
-        S["cards"][str(S["serial"])] = S["pool"].pop()
-        p["cards"].append(str(S["serial"]))
+        drop(p, p["cards"][-1])
+    if len(p["cards"]) < n:
+        for i in free()[:n - len(p["cards"])]:
+            give(p, i)
+
+
+def wanted(v):
+    """'7, 12 33' -> ([7, 12, 33], ''); il secondo valore e' l'errore."""
+    nums = list(dict.fromkeys(int(x) for x in re.findall(r"[0-9]{1,6}", str(v or ""))))[:30]
+    for n in nums:
+        if not 1 <= n <= TOTAL:
+            return [], "La cartella %d non esiste: scegli da 1 a %d." % (n, TOTAL)
+        for p in S["players"].values():
+            if str(n) in p["cards"]:
+                return [], "La cartella %d è già di %s." % (n, p["name"])
+    return nums, ""
 
 
 def stages():
@@ -150,12 +190,9 @@ def draw():
 
 
 def new_game():
-    S.update(game=secrets.token_hex(4), num=S["num"] + 1, cards={}, pool=[], serial=0,
-             drawn=[], stage=0, wins=[], alert=False)
+    S.update(game=secrets.token_hex(4), num=S["num"] + 1, drawn=[], stage=0, wins=[], alert=False)
     for p in S["players"].values():
-        n = p["want"]
-        p["cards"] = []
-        set_cards(p, n)
+        set_cards(p, p["want"])          # ognuno tiene i suoi numeri
 
 
 def common():
@@ -216,7 +253,7 @@ def view_host():
         ip = my_ip()
         d["url"] = "http://%s:%d" % (ip, PORT) if ip else ""
     d["fresh"] = FRESH
-    d["players"] = [{"id": i, "name": p["name"], "n": len(p["cards"]), "want": p["want"], "on": ONLINE.get(i, 0) > 0}
+    d["players"] = [{"id": i, "name": p["name"], "n": len(p["cards"]), "cards": p["cards"], "want": p["want"], "on": ONLINE.get(i, 0) > 0}
                     for i, p in S["players"].items()]
     return d
 
@@ -269,9 +306,12 @@ def do_player(path, b):
     elif path == "/api/reroll":
         if S["drawn"]:
             return 409, {"error": "La partita è già iniziata."}
-        n = len(p["cards"])
+        if S["cfg"]["assign"]:
+            return 403, {"error": "Le cartelle le assegna il banco."}
+        ids = RND.sample(free(), len(p["cards"]))
         set_cards(p, 0)
-        set_cards(p, n)
+        for i in ids:
+            give(p, i)
     else:
         return 404, {"error": "?"}
     changed()
@@ -301,12 +341,52 @@ def do_host(b):
         name = text(b.get("name"), 18)
         if not name or len(S["players"]) >= MAX_PLAYERS:
             return 400, {"error": "Nome mancante o tavolo al completo."}
+        nums, err = wanted(b.get("nums"))
+        if not err and len(nums) > MAX_CARDS:
+            err = "Al massimo %d cartelle a testa." % MAX_CARDS
+        if not err and nums and S["drawn"]:
+            err = "Le cartelle si scelgono prima di iniziare la partita."
+        if err:
+            return 409, {"error": err}
         pid = secrets.token_urlsafe(12)
-        p = S["players"][pid] = {"name": free_name(name), "want": as_int(b.get("n"), 0, MAX_CARDS), "cards": []}
+        p = S["players"][pid] = {"name": free_name(name), "want": len(nums) or as_int(b.get("n"), 0, MAX_CARDS), "cards": []}
+        for i in nums:
+            give(p, i)
         if not S["drawn"]:
             set_cards(p, p["want"])
         changed()
         return 200, {"id": pid}
+    elif op == "see":
+        n = as_int(b.get("card"), 0, TOTAL)
+        if not n:
+            return 400, {"error": "Scegli da 1 a %d." % TOTAL}
+        own = [q["name"] for q in S["players"].values() if str(n) in q["cards"]]
+        return 200, {"card": n, "grid": catalog()[n - 1], "owner": own[0] if own else ""}
+    elif op == "give" and p:
+        nums, err = wanted(b.get("nums"))
+        if S["drawn"]:
+            err = "Le cartelle si scelgono prima di iniziare la partita."
+        elif not err and not nums:
+            err = "Scrivi il numero della cartella."
+        elif not err and len(p["cards"]) + len(nums) > MAX_CARDS:
+            err = "Al massimo %d cartelle a testa." % MAX_CARDS
+        if err:
+            return 409, {"error": err}
+        for i in nums:
+            give(p, i)
+        p["want"] = len(p["cards"])
+    elif op == "take" and p:
+        if not S["drawn"] and str(b.get("card")) in p["cards"]:
+            drop(p, str(b.get("card")))
+            p["want"] = len(p["cards"])
+    elif op == "shuffle":
+        if not S["drawn"]:
+            ids = RND.sample(range(1, TOTAL + 1), TOTAL)
+            S["cards"] = {}
+            for q in S["players"].values():
+                n, q["cards"] = len(q["cards"]), []
+                for _ in range(n):
+                    give(q, ids.pop())
     elif op == "zero":
         for p in S["players"].values():
             p["want"] = 0
@@ -614,7 +694,7 @@ function draw(){
  $('t').textContent=done?'Partita finita':on?'Si gioca per: '+p.name:'Ciao '+D.name+'!';
  $('s').textContent=done?'Aspetta la prossima partita':on?(p.what?'In palio: '+p.what:D.smorfia?SM[last-1][0]:''):'Aspettiamo che inizi la partita';
  $('l').replaceChildren(...D.drawn.slice(-6,-1).reverse().map(n=>el('span','',n)));
- $('pre').hidden=on||(D.assign&&!D.cards.length);$('cm').parentNode.hidden=D.assign;$('cn').textContent=D.cards.length;$('cm').disabled=D.want<2;$('cp').disabled=D.want>=D.max;$('opt').hidden=!D.cards.length;
+ $('pre').hidden=on||(D.assign&&!D.cards.length);$('cm').parentNode.hidden=$('re').hidden=D.assign;$('cn').textContent=D.cards.length;$('cm').disabled=D.want<2;$('cp').disabled=D.want>=D.max;$('opt').hidden=!D.cards.length;
  const box=$('msg');box.replaceChildren();const w=D.wins[D.wins.length-1];
  if(!D.cards.length)box.append(el('div','msg',!on?'Sei dentro! Chiedi al banco le tue cartelle: appariranno qui da sole.':'La partita è già iniziata: '+(D.want>1?'avrai le tue '+D.want+' cartelle alla prossima.':D.want?'avrai la tua cartella alla prossima.':'chiedi al banco le cartelle per la prossima.')));
  if(w&&(D.alert||done)){const me=w.who.filter(x=>x.me),nm=D.prizes[w.stage].name;
@@ -665,6 +745,9 @@ details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;fon
 #win h1{font-size:min(20vh,15vw)}#wn{font-size:32px;font-weight:700}#wc{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
 #wc table{border-collapse:collapse;background:#fff}#wc caption{font-weight:700;padding:8px;background:#fff}#wc caption .brand{justify-content:center;margin-bottom:6px;font-size:14px}#wc td{border:2px solid var(--red);width:46px;height:46px;font:700 21px Futura,sans-serif}#wc td.e{background:#f6d3d0}#wc td.on{background:var(--ink);color:#fff}
 #win button{background:var(--red);color:#fff;font-size:22px;min-height:60px;padding:0 36px}
+.er{background:#fff;color:var(--red);font-weight:700;border-radius:8px;padding:8px 12px;width:100%;text-align:left}#ko,#kz,#km{margin:4px 6px 4px 0}#pl .nm small{display:block;font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#ad{display:grid;grid-template-columns:minmax(0,1fr) auto}#an,#az{grid-column:1}#ad #ac,#ad button{width:112px!important}#ad .er{grid-column:1/-1}#pl .nm{line-height:1.25}#pl .nm small{text-decoration:none;display:inline-block;max-width:100%;vertical-align:top}#pa{width:min(420px,88vw);display:grid;gap:12px;align-content:start}#pf input{flex:1}#pf button{flex:none}#pc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#pc button{min-height:40px;padding:0 12px}#pc button.sure{background:#fff;color:var(--red)}#pv table{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;color:var(--ink)}#pv td{border:1.5px solid var(--red);height:34px;font-weight:700}#pv td.e{background:#f6d3d0}#pv p{margin:0 0 6px;font-weight:600}
+@media(min-width:901px){#pq:not([hidden]){grid-template-columns:auto auto;column-gap:48px}#pq h2,#pq>button{grid-column:1/-1}}
 #pq{position:fixed;inset:0;z-index:6;background:var(--dark);display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:16px;overflow:auto}#pq .q{width:min(420px,84vw)}#pl .nm{background:none;text-align:left;padding:0 4px!important;font-weight:600;text-decoration:underline;text-underline-offset:3px}#pl .z b{color:var(--sun)}#pl .z .nm{color:var(--sun)}
 #off{position:fixed;inset:0 0 auto;background:#fff;color:var(--red);font-weight:700;text-align:center;padding:12px;z-index:9}
 @media(max-width:900px){body{overflow:auto;height:auto}#app{display:flex;flex-direction:column;height:auto;gap:12px;padding:12px;background:var(--dark);min-height:100vh}.brand.strip{height:auto;font-size:15px;margin-bottom:12px}.brand.big1{font-size:20px}#wc .brand{font-size:12px}#left{height:auto;overflow:visible;padding:16px 12px;background:var(--red);margin:0 -12px;order:-1}#app.on #left{order:3}aside{display:contents}#last{order:0;display:grid;grid-template-columns:auto 1fr;column-gap:14px;text-align:left;align-items:center}#num{grid-row:1/4;width:96px!important;height:96px!important;font-size:52px!important;margin:0}#prev{justify-content:start;margin-top:4px}#draw{order:1}#draw+.r{order:2}#spd,#pz,details,#new,aside>.r:last-child{order:4}#board{height:auto;grid-template-columns:repeat(5,1fr) 6px repeat(5,1fr);grid-template-rows:none;gap:4px}#board div{aspect-ratio:1;border-radius:7px;font-size:17px}#lobby h1{font-size:40px}#lobby>p{font-size:18px}.q{width:100%;max-width:420px}#win h1{font-size:19vw}#wn{font-size:24px}#wc td{width:9vw;height:9vw;max-width:46px;max-height:46px;font-size:16px}#last[hidden]{display:none}#cfg input:not([type=checkbox]),#sec{font-size:16px}}
@@ -678,12 +761,12 @@ details{border-top:1px solid #8d2a30;padding-top:10px}summary{cursor:pointer;fon
 <div class="r"><button id="auto"></button><button id="voice"></button></div>
 <label class="k" id="spd">Un numero ogni<input id="sec" type="number" min="3" max="60" value="8" style="width:76px">secondi</label>
 <ul class="pz" id="pz"></ul>
-<details id="dp" open><summary id="ps"></summary><form id="ad" class="r"><input id="an" maxlength="18" placeholder="Nome giocatore" aria-label="Nome giocatore" autocomplete="off" required style="flex:1"><input id="ac" type="number" min="0" max="24" value="1" aria-label="Numero di cartelle" style="width:70px"><button class="go">Aggiungi</button></form><ul id="pl"></ul><button id="ko" hidden>Togli chi non è collegato</button><button id="kz" hidden>Azzera le cartelle di tutti</button></details>
+<details id="dp" open><summary id="ps"></summary><form id="ad" class="r"><input id="an" maxlength="18" placeholder="Nome giocatore" aria-label="Nome giocatore" autocomplete="off" required style="flex:1"><input id="ac" type="number" min="0" max="24" value="1" aria-label="Quante cartelle" style="width:70px"><input id="az" inputmode="numeric" autocomplete="off" maxlength="80" placeholder="Numeri, es. 7, 12" aria-label="Numeri delle cartelle scelte, facoltativo" style="flex:1"><button class="go" style="flex:none">Aggiungi</button><div id="ae" class="er" role="alert" hidden></div></form><ul id="pl"></ul><button id="ko" hidden>Togli chi non è collegato</button><button id="kz" hidden>Azzera le cartelle di tutti</button><button id="km" hidden>Mischia le cartelle di tutti</button></details>
 <details><summary>Voce</summary><div id="vb"><label>Personaggio<select id="vc"></select></label><label>Voce di base<select id="vs"></select></label><label>Velocità<input id="vr" type="range" min="0.6" max="1.3" step="0.05"></label><label class="k"><input id="vm" type="checkbox">Leggi anche la smorfia</label><label class="k"><input id="vj" type="checkbox">Battute ogni tanto</label><button id="vt" class="go">Prova la voce</button></div></details>
 <details><summary>Premi e impostazioni</summary><form id="cfg"></form></details>
 <div class="r"><button id="new">Nuova partita</button><button id="full">Schermo intero</button></div></aside></div>
 <div id="win" hidden><h1></h1><div id="wn"></div><div id="wc"></div><button id="ok">Continua</button></div>
-<div id="pq" role="dialog" aria-modal="true" aria-labelledby="pn" hidden><h2 id="pn"></h2><div class="q"><div class="b"></div><p>Codice personale: apre le cartelle di questo giocatore.</p></div><button id="pk">Chiudi</button></div>
+<div id="pq" role="dialog" aria-modal="true" aria-labelledby="pn" hidden><h2 id="pn"></h2><section id="pa"><div id="pc"></div><form id="pf" class="r"><input id="px" inputmode="numeric" autocomplete="off" maxlength="80" placeholder="Numero cartella, es. 12" aria-label="Numero della cartella da assegnare"><button class="go">Assegna</button></form><div id="pe" class="er" role="alert" hidden></div><div id="pv"></div></section><div class="q"><div class="b"></div><p>Codice personale: apre le cartelle di questo giocatore.</p></div><button id="pk">Chiudi</button></div>
 <div id="off" role="alert" hidden>Collegamento con il programma perso. Riprovo da solo: la partita riprende da qui.</div>
 <script>
 //---------------------------------------------------------------------
@@ -3037,8 +3120,18 @@ $('draw').onclick=()=>{prime();next()};$('auto').onclick=()=>{prime();setAuto(!a
 $('voice').onclick=()=>{voice=!voice;voice?sblocca():zitto();lab()};function lab(){$('voice').textContent=voice?'Voce accesa':'Voce spenta'}lab();
 $('ok').onclick=()=>op('ok');$('ko').onclick=()=>op('kickoff');
 let zs=0;$('kz').onclick=()=>{const b=$('kz');if(zs){clearTimeout(zs);zs=0;b.textContent='Azzera le cartelle di tutti';return op('zero')}b.textContent='Sicuro? Premi ancora';zs=setTimeout(()=>{zs=0;b.textContent='Azzera le cartelle di tutti'},4000)};
-function personal(p){if(!D.url)return;$('pn').textContent=p.name;qr($('pq'),D.url+'/#g='+p.id);$('pq').hidden=false;$('pk').focus()}$('pk').onclick=()=>{$('pq').hidden=true};
-$('ad').onsubmit=e=>{e.preventDefault();const name=$('an').value.trim();if(!name)return;op('add',{name,n:$('ac').value});$('an').value='';$('ac').value=1;$('an').focus()};
+let km=0;$('km').onclick=()=>{const b=$('km');if(km){clearTimeout(km);km=0;b.textContent='Mischia le cartelle di tutti';return op('shuffle')}b.textContent='Cambio i numeri a tutti: premi ancora';km=setTimeout(()=>{km=0;b.textContent='Mischia le cartelle di tutti'},4000)};
+// come op, ma restituisce l'errore da mostrare
+const chiedi=(o,b)=>post('/api/host',{k:K,op:o,...b}),err=(i,t)=>{$(i).textContent=t||'';$(i).hidden=!t},guasto=x=>x instanceof TypeError?'Connessione assente. Riprova.':x.message;
+let PQ=null,pvT=0,pvN=0;
+function personal(p){PQ=p.id;$('px').value='';err('pe');$('pv').replaceChildren();if(D.url)qr($('pq'),D.url+'/#g='+p.id);$('pq').hidden=false;scheda();$('pk').focus()}
+function scheda(){if($('pq').hidden)return;const p=D.players.find(p=>p.id===PQ),on=D.drawn.length>0;if(!p){$('pq').hidden=true;return}$('pn').textContent=p.name;$('pf').hidden=on;if(on)$('pv').replaceChildren();
+ const key=p.id+p.cards+on;if($('pc').dataset.k===key)return;$('pc').dataset.k=key;$('pc').replaceChildren(...(p.cards.length?p.cards.map(c=>{if(on)return el('b','','n. '+c);const b=el('button','','n. '+c+' ×');b.setAttribute('aria-label','Togli la cartella '+c);b.onclick=()=>{if(b.className)return op('take',{id:p.id,card:c});b.className='sure';b.textContent='Togli la '+c+'?'};return b}):[el('span','','Nessuna cartella')]))}
+$('pk').onclick=()=>{$('pq').hidden=true;PQ=null};
+$('pf').onsubmit=async e=>{e.preventDefault();err('pe');try{await chiedi('give',{id:PQ,nums:$('px').value});$('px').value='';pvN++;$('pv').replaceChildren()}catch(x){err('pe',guasto(x))}$('px').focus()};
+$('px').oninput=()=>{err('pe');clearTimeout(pvT);const n=($('px').value.match(/\d+/g)||[]).pop(),t=++pvN;if(!n){$('pv').replaceChildren();return}pvT=setTimeout(async()=>{try{const d=await chiedi('see',{card:Math.min(+n,9999)});if(t!==pvN)return;if(d.card!==+n){$('pv').replaceChildren(el('p','','Le cartelle vanno da 1 a '+d.card+'.'));return}const b=el('table');d.grid.forEach(r=>{const tr=b.insertRow();r.forEach(v=>{const c=tr.insertCell();c.textContent=v||'';if(!v)c.className='e'})});$('pv').replaceChildren(el('p','','Cartella n. '+d.card+(d.owner?': è già di '+d.owner:': libera')),b)}catch(x){}},250)};
+$('ad').onsubmit=async e=>{e.preventDefault();const name=$('an').value.trim();if(!name)return;err('ae');try{await chiedi('add',{name,n:$('ac').value,nums:$('az').value});$('an').value=$('az').value='';$('ac').value=1;$('an').focus()}catch(x){err('ae',guasto(x))}};
+$('az').oninput=()=>{err('ae');const n=new Set($('az').value.match(/\d+/g)||[]).size;if(n)$('ac').value=n};
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
 let sure;$('new').onclick=()=>{const b=$('new');if(D.drawn.length&&!over()&&!sure){b.textContent='Sicuro? Premi ancora';sure=setTimeout(()=>{sure=0;b.textContent='Nuova partita'},4000);return}clearTimeout(sure);sure=0;b.textContent='Nuova partita';setAuto(false);op('new')};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();next()}});
@@ -3056,8 +3149,8 @@ function draw(){
  const no=D.players.filter(p=>!p.want).length,cards=D.players.reduce((a,p)=>a+p.n,0);
  $('draw').textContent=end?'Partita finita':on?'Estrai (barra spazio)':cards?'Inizia la partita':'Aspetto i giocatori';$('draw').disabled=end||!cards;$('auto').disabled=end||!cards;
  $('pz').replaceChildren(...D.prizes.map((p,i)=>{const l=el('li',i===D.stage?'now':i<D.stage?'done':'');const w=D.wins.find(w=>w.stage===i);l.append(el('span','',p.name),el('span','',w?[...new Set(w.who.map(x=>x.name))].join(', '):p.what));return l}));
- $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(no?' – '+no+' senza':'');$('kz').hidden=on||!cards;
- $('pl').replaceChildren(...D.players.map(p=>{const l=el('li',p.want?'':'z'),n=el('button','nm'+(p.on?'':' x'),p.name+(p.on?'':' (non collegato)'));n.title='Mostra il QR personale';n.onclick=()=>personal(p);l.append(n);
+ $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(no?' – '+no+' senza':'');$('kz').hidden=$('km').hidden=on||!cards;scheda();
+ $('pl').replaceChildren(...D.players.map(p=>{const l=el('li',p.want?'':'z'),n=el('button','nm'+(p.on?'':' x'),p.name+(p.on?'':' (non collegato)'));if(p.cards.length)n.append(el('small','','n. '+p.cards.join(', ')));n.title='Scegli i numeri delle cartelle e mostra il QR';n.onclick=()=>personal(p);l.append(n);
   const b=(t,a,f)=>{const x=el('button','',t);x.setAttribute('aria-label',a+' '+p.name);x.onclick=f;return x};
   if(on)l.append(el('b','',p.n));else{const m=b('−','Una cartella in meno a',()=>op('cards',{id:p.id,n:p.want-1}));m.disabled=p.want<1;const a=b('+','Una cartella in più a',()=>op('cards',{id:p.id,n:p.want+1}));a.disabled=p.want>=24;const x=b('×','Togli',()=>{if(x.dataset.s)return op('kick',{id:p.id});x.dataset.s=1;x.textContent='Togli?'});l.append(m,el('b','',p.n),a,x)}return l}));
  $('ko').hidden=on||D.players.every(p=>p.on);

@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import PHONE from "./phone.html";
 import HOST from "./host.html";
 import LOGIN from "./login.html";
-import { blank, clamp, draw, hex, own, setCards, stages, text } from "./rules.js";
+import { TOTAL, blank, catalog, clamp, draw, drop, free, give, hex, mix, own, setCards, stages, text, wanted } from "./rules.js";
 
 const PRIZES = ["Ambo", "Terna", "Quaterna", "Cinquina", "Tombola", "Tombolino"];
 const MAX_PLAYERS = 300, MAX_CARDS = 24, MAX_STREAMS = 800;
@@ -49,12 +49,14 @@ export class Tombola extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       const s = await ctx.storage.get("state");
       this.S = s ? JSON.parse(s) : blank();
+      this.S.cat = JSON.parse((await ctx.storage.get("cat")) || "null");
+      if (!this.S.cat) { catalog(this.S); await ctx.storage.put("cat", JSON.stringify(this.S.cat)); }
       this.auth = (await ctx.storage.get("auth")) || null;   // { salt, hash, key }
     });
   }
 
   changed(save = true) {
-    if (save) this.ctx.storage.put("state", JSON.stringify(this.S));
+    if (save) this.ctx.storage.put("state", JSON.stringify({ ...this.S, cat: undefined }));
     this.push();
   }
 
@@ -108,7 +110,7 @@ export class Tombola extends DurableObject {
   viewHost() {
     const on = new Set([...this.streams].map((c) => c.pid));
     return { ...this.common(), wins: this.S.wins, cfg: this.S.cfg,
-      players: Object.entries(this.S.players).map(([id, p]) => ({ id, name: p.name, n: p.cards.length, want: p.want, on: on.has(id) })) };
+      players: Object.entries(this.S.players).map(([id, p]) => ({ id, name: p.name, n: p.cards.length, cards: p.cards, want: p.want, on: on.has(id) })) };
   }
 
   // ---- comandi ----
@@ -133,8 +135,9 @@ export class Tombola extends DurableObject {
       if (!S.drawn.length) setCards(S, p, p.want);
     } else if (path === "/api/reroll") {
       if (S.drawn.length) return json({ error: "La partita è già iniziata." }, 409);
-      const n = p.cards.length;
-      setCards(S, p, 0); setCards(S, p, n);
+      if (S.cfg.assign) return json({ error: "Le cartelle le assegna il banco." }, 403);
+      const n = p.cards.length, ids = mix(free(S)).slice(0, n);
+      setCards(S, p, 0); ids.forEach((id) => give(S, p, id));
     } else return json({ error: "?" }, 404);
     this.changed();
     return json({ ok: true });
@@ -146,14 +149,37 @@ export class Tombola extends DurableObject {
     if (b.op === "draw") { if (b.seen === S.drawn.length) draw(S); }   // evita la doppia estrazione
     else if (b.op === "ok") S.alert = false;
     else if (b.op === "new") {
-      Object.assign(S, { game: hex(4), num: S.num + 1, cards: {}, pool: [], serial: 0, drawn: [], stage: 0, wins: [], alert: false });
-      for (const q of Object.values(S.players)) { q.cards = []; setCards(S, q, q.want); }
+      Object.assign(S, { game: hex(4), num: S.num + 1, drawn: [], stage: 0, wins: [], alert: false });
+      for (const q of Object.values(S.players)) setCards(S, q, q.want);   // ognuno tiene i suoi numeri
     } else if (b.op === "add") {
       const name = text(b.name, 18);
       if (!name || Object.keys(S.players).length >= MAX_PLAYERS) return json({ error: "Nome mancante o tavolo al completo." }, 400);
-      const id = hex(12), q = (S.players[id] = { name: freeName(S, name), want: clamp(b.n, 0, MAX_CARDS), cards: [] });
+      const w = wanted(S, b.nums);
+      if (w.error) return json(w, 409);
+      if (w.nums.length > MAX_CARDS) return json({ error: `Al massimo ${MAX_CARDS} cartelle a testa.` }, 409);
+      if (w.nums.length && !idle) return json({ error: "Le cartelle si scelgono prima di iniziare la partita." }, 409);
+      const id = hex(12), q = (S.players[id] = { name: freeName(S, name), want: w.nums.length || clamp(b.n, 0, MAX_CARDS), cards: [] });
+      w.nums.forEach((n) => give(S, q, n));
       if (idle) setCards(S, q, q.want);
       r = { id };
+    } else if (b.op === "see") {                                     // anteprima di una cartella
+      const n = clamp(b.card, 0, TOTAL), o = Object.values(S.players).find((q) => q.cards.includes(String(n)));
+      return n ? json({ card: n, grid: S.cat[n - 1], owner: o ? o.name : "" }) : json({ error: `Scegli da 1 a ${TOTAL}.` }, 400);
+    } else if (b.op === "give" && p) {
+      const w = wanted(S, b.nums);
+      if (!idle) return json({ error: "Le cartelle si scelgono prima di iniziare la partita." }, 409);
+      if (w.error || !w.nums.length) return json({ error: w.error || "Scrivi il numero della cartella." }, 409);
+      if (p.cards.length + w.nums.length > MAX_CARDS) return json({ error: `Al massimo ${MAX_CARDS} cartelle a testa.` }, 409);
+      w.nums.forEach((n) => give(S, p, n));
+      p.want = p.cards.length;
+    } else if (b.op === "take" && p) {
+      if (idle && p.cards.includes(String(b.card))) { drop(S, p, String(b.card)); p.want = p.cards.length; }
+    } else if (b.op === "shuffle") {
+      if (idle) {
+        const ids = mix(Array.from({ length: TOTAL }, (_, i) => i + 1));
+        S.cards = {};
+        for (const q of Object.values(S.players)) { const n = q.cards.length; q.cards = []; for (let i = 0; i < n; i++) give(S, q, ids.pop()); }
+      }
     } else if (b.op === "zero") for (const q of Object.values(S.players)) { q.want = 0; if (idle) setCards(S, q, 0); }
     else if (b.op === "cards" && p) { p.want = clamp(b.n, 0, MAX_CARDS); if (idle) setCards(S, p, p.want); }
     else if (b.op === "kick" && p) { setCards(S, p, 0); delete S.players[b.id]; }
