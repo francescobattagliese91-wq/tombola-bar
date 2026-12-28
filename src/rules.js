@@ -42,7 +42,7 @@ export function makeStrip() {
 // ---------- regole ----------
 export const blank = () => ({
   game: hex(4), num: 1, players: {}, cards: {}, drawn: [], stage: 0, wins: [], alert: false,
-  cfg: { max: 6, ssid: "", wifi: "", prizes: Array(6).fill(""), tombolino: false, smorfia: true, assign: true },
+  cfg: { max: 6, ssid: "", wifi: "", prizes: Array(6).fill(""), tombolino: false, smorfia: true, assign: true, banco: false },
 });
 export const stages = (S) => (S.cfg.tombolino ? 6 : 5);
 export const clamp = (v, lo, hi) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
@@ -86,6 +86,9 @@ export function wanted(S, v) {
   return { nums };
 }
 
+// I 6 riquadri del tabellone (3 righe da 5 numeri), che giocano se l'opzione "banco" e' attiva.
+export const BOARD = [0, 5, 30, 35, 60, 65].map((s) => [0, 10, 20].map((r) => [1, 2, 3, 4, 5].map((c) => s + r + c)));
+
 export function draw(S) {
   const left = [];
   for (let n = 1; n <= 90; n++) if (!S.drawn.includes(n)) left.push(n);
@@ -95,12 +98,14 @@ export function draw(S) {
   S.alert = false;
   const out = new Set(S.drawn);
   const already = new Set(S.wins.filter((w) => w.stage >= 4).flatMap((w) => w.who.map((x) => x.card)));
-  for (const [pid, p] of Object.entries(S.players)) for (const card of p.cards) {
-    const grid = S.cards[card], hits = grid.map((r) => r.filter((x) => out.has(x)).length);
+  const check = (pid, name, card, grid) => {
+    const hits = grid.map((r) => r.filter((x) => out.has(x)).length);
     const rows = st < 4 ? [0, 1, 2].filter((r) => hits[r] >= st + 2) : [0, 1, 2];
     if (st < 4 ? rows.length : hits[0] + hits[1] + hits[2] === 15 && !already.has(card))
-      who.push({ pid, name: p.name, card, rows, grid });
-  }
+      who.push({ pid, name, card, rows, grid });
+  };
+  for (const [pid, p] of Object.entries(S.players)) for (const card of p.cards) check(pid, p.name, card, S.cards[card]);
+  if (S.cfg.banco) BOARD.forEach((g, i) => check("", "Il tabellone", `T${i + 1}`, g));
   if (who.length) {
     S.wins.push({ stage: st, prize: S.cfg.prizes[st], n, who });
     S.stage++;

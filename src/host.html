@@ -2418,9 +2418,9 @@ let sure;$('new').onclick=()=>{const b=$('new');if(D.drawn.length&&!over()&&!sur
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();next()}});
 function form(){const c=D.cfg,f=$('cfg'),inp=(id,t,v,type)=>{const l=el('label',type==='checkbox'?'k':''),i=el('input');i.id=id;i.type=type||'text';if(type==='checkbox'){i.checked=v;l.append(i,t)}else{i.value=v;l.append(t,i)}f.append(l);return i};
  ['ambo','terna','quaterna','cinquina','tombola','tombolino'].forEach((n,i)=>inp('p'+i,'Premio per '+n,c.prizes[i]).maxLength=40);
- inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('so','Mostra la smorfia',c.smorfia,'checkbox');
+ inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('bn','Gioca anche il tabellone: può vincere i premi con i suoi 6 riquadri',c.banco,'checkbox');inp('so','Mostra la smorfia',c.smorfia,'checkbox');
  inp('as','Le cartelle le assegno io (il cliente mette solo il nome)',c.assign,'checkbox');const m=inp('mx','Se le sceglie il cliente: massimo per telefono',c.max,'number');m.min=1;m.max=24;inp('ss','Nome del Wi‑Fi (per il codice di accesso)',c.ssid).maxLength=32;inp('wp','Password del Wi‑Fi dei clienti',c.wifi).maxLength=63;
- f.onsubmit=e=>e.preventDefault();f.onchange=()=>op('cfg',{max:$('mx').value,ssid:$('ss').value,wifi:$('wp').value,prizes:[0,1,2,3,4,5].map(i=>$('p'+i).value),tombolino:$('tb').checked,smorfia:$('so').checked,assign:$('as').checked})}
+ f.onsubmit=e=>e.preventDefault();f.onchange=()=>op('cfg',{max:$('mx').value,ssid:$('ss').value,wifi:$('wp').value,prizes:[0,1,2,3,4,5].map(i=>$('p'+i).value),tombolino:$('tb').checked,banco:$('bn').checked,smorfia:$('so').checked,assign:$('as').checked})}
 function draw(){
  const on=D.drawn.length>0,last=D.drawn[D.drawn.length-1],end=over();
  $('app').className=on?'on':'';$('lobby').hidden=on;board.hidden=$('gb').hidden=!on;$('last').hidden=!on;
@@ -2429,15 +2429,16 @@ function draw(){
  else{const s=new Set(D.drawn);for(let n=1;n<=90;n++)cell[n].className=n===last?'last':s.has(n)?'on':'';$('num').textContent=last;$('sm').textContent=D.smorfia?SM[last-1][0]:'';$('it').textContent=D.smorfia?SM[last-1][1]:'';$('prev').replaceChildren(...D.drawn.slice(-6,-1).reverse().map(n=>el('span','',n)))}
  const no=D.players.filter(p=>!p.want).length,cards=D.players.reduce((a,p)=>a+p.n,0);
  $('draw').textContent=end?'Partita finita':on?'Estrai (barra spazio)':cards?'Inizia la partita':'Aspetto i giocatori';$('draw').disabled=end||!cards;$('auto').disabled=end||!cards;
+ for(const[i,k]of[['tb','tombolino'],['bn','banco']])if($(i)){$(i).disabled=on;if(on)$(i).checked=!!D.cfg[k]}
  $('pz').replaceChildren(...D.prizes.map((p,i)=>{const l=el('li',i===D.stage?'now':i<D.stage?'done':'');const w=D.wins.find(w=>w.stage===i);l.append(el('span','',p.name),el('span','',w?[...new Set(w.who.map(x=>x.name))].join(', '):p.what));return l}));
- $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(no?' – '+no+' senza':'');$('kz').hidden=$('km').hidden=on||!cards;scheda();
+ $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(D.banco?' + tabellone':'')+(no?' – '+no+' senza':'');$('kz').hidden=$('km').hidden=on||!cards;scheda();
  $('pl').replaceChildren(...D.players.map(p=>{const l=el('li',p.want?'':'z'),n=el('button','nm'+(p.on?'':' x'),p.name+(p.on?'':' (non collegato)'));if(p.cards.length)n.append(el('small','','n. '+p.cards.join(', ')));n.title='Scegli i numeri delle cartelle e mostra il QR';n.onclick=()=>personal(p);l.append(n);
   const b=(t,a,f)=>{const x=el('button','',t);x.setAttribute('aria-label',a+' '+p.name);x.onclick=f;return x};
   if(on)l.append(el('b','',p.n));else{const m=b('−','Una cartella in meno a',()=>op('cards',{id:p.id,n:p.want-1}));m.disabled=p.want<1;const a=b('+','Una cartella in più a',()=>op('cards',{id:p.id,n:p.want+1}));a.disabled=p.want>=24;const x=b('×','Togli',()=>{if(x.dataset.s)return op('kick',{id:p.id});x.dataset.s=1;x.textContent='Togli?'});l.append(m,el('b','',p.n),a,x)}return l}));
  $('ko').hidden=on||D.players.every(p=>p.on);
  $('win').hidden=!D.alert;const w=D.wins[D.wins.length-1];
  if(D.alert&&w){$('win').querySelector('h1').textContent=D.prizes[w.stage].name+'!';const nm=[...new Set(w.who.map(x=>x.name))];$('wn').textContent=nm.join(', ')+(w.prize?' – '+w.prize:'');const s=new Set(D.drawn);
-  $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table'),cp=el('caption');cp.append(brand(),el('div','','Cartella n. '+x.card+' di '+x.name));t.append(cp);x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
+  $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table'),cp=el('caption');cp.append(brand(),el('div','',x.card[0]==='T'?'Riquadro '+x.card.slice(1)+' del tabellone':'Cartella n. '+x.card+' di '+x.name));t.append(cp);x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
  const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on)say(phrase(last,D.alert&&w?w.stage:-1,w?[...new Set(w.who.map(x=>x.name))].join(' e '):'',D.smorfia));
  const go=spoken!==tag||draw.al!==D.alert;spoken=tag;draw.al=D.alert;if(go)plan();
 }

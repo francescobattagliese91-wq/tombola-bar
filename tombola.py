@@ -74,7 +74,7 @@ def make_strip():
 def blank():
     return {"game": secrets.token_hex(4), "num": 1, "players": {}, "cards": {}, "cat": [],
             "drawn": [], "stage": 0, "wins": [], "alert": False,
-            "cfg": {"max": 6, "ssid": "", "wifi": "", "prizes": [""] * 6, "tombolino": False, "smorfia": True, "assign": True}}
+            "cfg": {"max": 6, "ssid": "", "wifi": "", "prizes": [""] * 6, "tombolino": False, "smorfia": True, "assign": True, "banco": False}}
 
 
 def load():
@@ -82,6 +82,7 @@ def load():
         with open(FILE, encoding="utf-8") as f:
             s = json.load(f)
         s.setdefault("cat", [])
+        s["cfg"].setdefault("banco", False)
         if set(blank()) <= set(s) and set(blank()["cfg"]) <= set(s["cfg"]):
             return s
     except (OSError, ValueError, TypeError):
@@ -162,6 +163,10 @@ def stages():
     return 6 if S["cfg"]["tombolino"] else 5
 
 
+# I 6 riquadri del tabellone (3 righe da 5 numeri), che giocano se l'opzione "banco" e' attiva.
+BOARD = [[[s + r + c for c in range(1, 6)] for r in (0, 10, 20)] for s in (0, 5, 30, 35, 60, 65)]
+
+
 def draw():
     left = [n for n in range(1, 91) if n not in S["drawn"]]
     if not left or S["stage"] >= stages() or not S["cards"]:
@@ -172,17 +177,18 @@ def draw():
     out, st = set(S["drawn"]), S["stage"]
     already = {w["card"] for win in S["wins"] if win["stage"] >= 4 for w in win["who"]}
     who = []
-    for pid, p in S["players"].items():
-        for cid in p["cards"]:
-            g = S["cards"][cid]
-            hits = [sum(1 for x in row if x in out) for row in g]
-            if st < 4:
-                rows = [r for r in range(3) if hits[r] >= st + 2]
-                won = bool(rows)
-            else:
-                rows, won = [0, 1, 2], sum(hits) == 15 and cid not in already
-            if won:
-                who.append({"pid": pid, "name": p["name"], "card": cid, "rows": rows, "grid": g})
+    playing = [(pid, p["name"], cid, S["cards"][cid]) for pid, p in S["players"].items() for cid in p["cards"]]
+    if S["cfg"]["banco"]:
+        playing += [("", "Il tabellone", "T%d" % (i + 1), g) for i, g in enumerate(BOARD)]
+    for pid, name, cid, g in playing:
+        hits = [sum(1 for x in row if x in out) for row in g]
+        if st < 4:
+            rows = [r for r in range(3) if hits[r] >= st + 2]
+            won = bool(rows)
+        else:
+            rows, won = [0, 1, 2], sum(hits) == 15 and cid not in already
+        if won:
+            who.append({"pid": pid, "name": name, "card": cid, "rows": rows, "grid": g})
     if who:
         S["wins"].append({"stage": st, "prize": S["cfg"]["prizes"][st], "n": n, "who": who})
         S["stage"] += 1
@@ -199,7 +205,7 @@ def common():
     c = S["cfg"]
     return {"game": S["game"], "num": S["num"], "drawn": S["drawn"], "stage": S["stage"], "alert": S["alert"],
             "prizes": [{"name": PRIZES[i], "what": c["prizes"][i]} for i in range(stages())],
-            "smorfia": c["smorfia"], "max": c["max"], "assign": c["assign"]}
+            "smorfia": c["smorfia"], "max": c["max"], "assign": c["assign"], "banco": c["banco"]}
 
 
 def view_player(pid):
@@ -411,7 +417,7 @@ def do_host(b):
         c["prizes"] = [text(x, 40) for x in (pr + [""] * 6)[:6]]
         c["smorfia"], c["assign"] = bool(b.get("smorfia")), bool(b.get("assign"))
         if not S["drawn"]:
-            c["tombolino"] = bool(b.get("tombolino"))
+            c["tombolino"], c["banco"] = bool(b.get("tombolino")), bool(b.get("banco"))
     else:
         return 400, {"error": "?"}
     changed()
@@ -692,14 +698,14 @@ function draw(){
  if($('auto').checked){D.drawn.forEach(n=>marks.add(n));saveMarks()}
  $('n').textContent=last||'–';
  $('t').textContent=done?'Partita finita':on?'Si gioca per: '+p.name:'Ciao '+D.name+'!';
- $('s').textContent=done?'Aspetta la prossima partita':on?(p.what?'In palio: '+p.what:D.smorfia?SM[last-1][0]:''):'Aspettiamo che inizi la partita';
+ $('s').textContent=done?'Aspetta la prossima partita':on?(p.what?'In palio: '+p.what:D.smorfia?SM[last-1][0]:''):(D.banco?'Gioca anche il tabellone. ':'')+'Aspettiamo che inizi la partita';
  $('l').replaceChildren(...D.drawn.slice(-6,-1).reverse().map(n=>el('span','',n)));
  $('pre').hidden=on||(D.assign&&!D.cards.length);$('cm').parentNode.hidden=$('re').hidden=D.assign;$('cn').textContent=D.cards.length;$('cm').disabled=D.want<2;$('cp').disabled=D.want>=D.max;$('opt').hidden=!D.cards.length;
  const box=$('msg');box.replaceChildren();const w=D.wins[D.wins.length-1];
  if(!D.cards.length)box.append(el('div','msg',!on?'Sei dentro! Chiedi al banco le tue cartelle: appariranno qui da sole.':'La partita è già iniziata: '+(D.want>1?'avrai le tue '+D.want+' cartelle alla prossima.':D.want?'avrai la tua cartella alla prossima.':'chiedi al banco le cartelle per la prossima.')));
  if(w&&(D.alert||done)){const me=w.who.filter(x=>x.me),nm=D.prizes[w.stage].name;
   if(me.length){const m=el('div','msg win');m.append(el('strong','',nm+'!'),el('span','','Hai vinto con la cartella n. '+me.map(x=>x.card).join(', ')+(w.what?'. Premio: '+w.what:'')+'. Fatti sentire!'+(w.who.length>me.length?' Il premio è diviso con altri.':'')));box.append(m)}
-  else box.append(el('div','msg',nm+' per '+[...new Set(w.who.map(x=>x.name))].join(', ')+'.'));
+  else box.append(el('div','msg',nm+' per '+[...new Set(w.who.map(x=>x.card[0]==='T'?'il tabellone':x.name))].join(', ')+'.'));
   const k=D.wins.length;if(seenWin!==null&&seenWin!==k){scrollTo({top:0,behavior:'smooth'});if(me.length&&navigator.vibrate)navigator.vibrate([200,100,200,100,400])}}
  seenWin=D.wins.length;
  const key=D.game+D.cards.map(c=>c.id+c.g).join();
@@ -3137,9 +3143,9 @@ let sure;$('new').onclick=()=>{const b=$('new');if(D.drawn.length&&!over()&&!sur
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();next()}});
 function form(){const c=D.cfg,f=$('cfg'),inp=(id,t,v,type)=>{const l=el('label',type==='checkbox'?'k':''),i=el('input');i.id=id;i.type=type||'text';if(type==='checkbox'){i.checked=v;l.append(i,t)}else{i.value=v;l.append(t,i)}f.append(l);return i};
  ['ambo','terna','quaterna','cinquina','tombola','tombolino'].forEach((n,i)=>inp('p'+i,'Premio per '+n,c.prizes[i]).maxLength=40);
- inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('so','Mostra la smorfia',c.smorfia,'checkbox');
+ inp('tb','Gioca anche il tombolino (seconda tombola)',c.tombolino,'checkbox');inp('bn','Gioca anche il tabellone: può vincere i premi con i suoi 6 riquadri',c.banco,'checkbox');inp('so','Mostra la smorfia',c.smorfia,'checkbox');
  inp('as','Le cartelle le assegno io (il cliente mette solo il nome)',c.assign,'checkbox');const m=inp('mx','Se le sceglie il cliente: massimo per telefono',c.max,'number');m.min=1;m.max=24;inp('ss','Nome del Wi‑Fi (per il codice di accesso)',c.ssid).maxLength=32;inp('wp','Password del Wi‑Fi dei clienti',c.wifi).maxLength=63;
- f.onsubmit=e=>e.preventDefault();f.onchange=()=>op('cfg',{max:$('mx').value,ssid:$('ss').value,wifi:$('wp').value,prizes:[0,1,2,3,4,5].map(i=>$('p'+i).value),tombolino:$('tb').checked,smorfia:$('so').checked,assign:$('as').checked})}
+ f.onsubmit=e=>e.preventDefault();f.onchange=()=>op('cfg',{max:$('mx').value,ssid:$('ss').value,wifi:$('wp').value,prizes:[0,1,2,3,4,5].map(i=>$('p'+i).value),tombolino:$('tb').checked,banco:$('bn').checked,smorfia:$('so').checked,assign:$('as').checked})}
 function draw(){
  const on=D.drawn.length>0,last=D.drawn[D.drawn.length-1],end=over();
  $('app').className=on?'on':'';$('lobby').hidden=on;board.hidden=$('gb').hidden=!on;$('last').hidden=!on;
@@ -3148,15 +3154,16 @@ function draw(){
  else{const s=new Set(D.drawn);for(let n=1;n<=90;n++)cell[n].className=n===last?'last':s.has(n)?'on':'';$('num').textContent=last;$('sm').textContent=D.smorfia?SM[last-1][0]:'';$('it').textContent=D.smorfia?SM[last-1][1]:'';$('prev').replaceChildren(...D.drawn.slice(-6,-1).reverse().map(n=>el('span','',n)))}
  const no=D.players.filter(p=>!p.want).length,cards=D.players.reduce((a,p)=>a+p.n,0);
  $('draw').textContent=end?'Partita finita':on?'Estrai (barra spazio)':cards?'Inizia la partita':'Aspetto i giocatori';$('draw').disabled=end||!cards;$('auto').disabled=end||!cards;
+ for(const[i,k]of[['tb','tombolino'],['bn','banco']])if($(i)){$(i).disabled=on;if(on)$(i).checked=!!D.cfg[k]}
  $('pz').replaceChildren(...D.prizes.map((p,i)=>{const l=el('li',i===D.stage?'now':i<D.stage?'done':'');const w=D.wins.find(w=>w.stage===i);l.append(el('span','',p.name),el('span','',w?[...new Set(w.who.map(x=>x.name))].join(', '):p.what));return l}));
- $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(no?' – '+no+' senza':'');$('kz').hidden=$('km').hidden=on||!cards;scheda();
+ $('ps').textContent=D.players.length+(D.players.length===1?' giocatore, ':' giocatori, ')+cards+(cards===1?' cartella':' cartelle')+(D.banco?' + tabellone':'')+(no?' – '+no+' senza':'');$('kz').hidden=$('km').hidden=on||!cards;scheda();
  $('pl').replaceChildren(...D.players.map(p=>{const l=el('li',p.want?'':'z'),n=el('button','nm'+(p.on?'':' x'),p.name+(p.on?'':' (non collegato)'));if(p.cards.length)n.append(el('small','','n. '+p.cards.join(', ')));n.title='Scegli i numeri delle cartelle e mostra il QR';n.onclick=()=>personal(p);l.append(n);
   const b=(t,a,f)=>{const x=el('button','',t);x.setAttribute('aria-label',a+' '+p.name);x.onclick=f;return x};
   if(on)l.append(el('b','',p.n));else{const m=b('−','Una cartella in meno a',()=>op('cards',{id:p.id,n:p.want-1}));m.disabled=p.want<1;const a=b('+','Una cartella in più a',()=>op('cards',{id:p.id,n:p.want+1}));a.disabled=p.want>=24;const x=b('×','Togli',()=>{if(x.dataset.s)return op('kick',{id:p.id});x.dataset.s=1;x.textContent='Togli?'});l.append(m,el('b','',p.n),a,x)}return l}));
  $('ko').hidden=on||D.players.every(p=>p.on);
  $('win').hidden=!D.alert;const w=D.wins[D.wins.length-1];
  if(D.alert&&w){$('win').querySelector('h1').textContent=D.prizes[w.stage].name+'!';const nm=[...new Set(w.who.map(x=>x.name))];$('wn').textContent=nm.join(', ')+(w.prize?' – '+w.prize:'');const s=new Set(D.drawn);
-  $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table'),cp=el('caption');cp.append(brand(),el('div','','Cartella n. '+x.card+' di '+x.name));t.append(cp);x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
+  $('wc').replaceChildren(...w.who.slice(0,4).map(x=>{const t=el('table'),cp=el('caption');cp.append(brand(),el('div','',x.card[0]==='T'?'Riquadro '+x.card.slice(1)+' del tabellone':'Cartella n. '+x.card+' di '+x.name));t.append(cp);x.grid.forEach(r=>{const tr=t.insertRow();r.forEach(n=>{const c=tr.insertCell();c.textContent=n||'';c.className=n?s.has(n)?'on':'':'e'})});return t}))}
  const tag=D.game+D.drawn.length;if(spoken!==null&&spoken!==tag&&on)say(phrase(last,D.alert&&w?w.stage:-1,w?[...new Set(w.who.map(x=>x.name))].join(' e '):'',D.smorfia));
  const go=spoken!==tag||draw.al!==D.alert;spoken=tag;draw.al=D.alert;if(go)plan();
 }

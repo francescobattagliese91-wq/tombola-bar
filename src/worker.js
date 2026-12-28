@@ -98,7 +98,7 @@ export class Tombola extends DurableObject {
   // ---- viste ----
   common() {
     const S = this.S, c = S.cfg;
-    return { game: S.game, num: S.num, drawn: S.drawn, stage: S.stage, alert: S.alert, smorfia: c.smorfia, max: c.max, assign: c.assign,
+    return { game: S.game, num: S.num, drawn: S.drawn, stage: S.stage, alert: S.alert, smorfia: c.smorfia, max: c.max, assign: c.assign, banco: !!c.banco,
       prizes: PRIZES.slice(0, stages(S)).map((name, i) => ({ name, what: c.prizes[i] })) };
   }
   viewPlayer(pid) {
@@ -190,7 +190,7 @@ export class Tombola extends DurableObject {
       c.max = clamp(b.max, 1, MAX_CARDS); c.ssid = text(b.ssid, 32); c.wifi = text(b.wifi, 63);
       c.prizes = Array.from({ length: 6 }, (_, i) => text(pr[i], 40));
       c.smorfia = !!b.smorfia; c.assign = !!b.assign;
-      if (idle) c.tombolino = !!b.tombolino;
+      if (idle) { c.tombolino = !!b.tombolino; c.banco = !!b.banco; }
     } else return json({ error: "?" }, 400);
     this.changed();
     return json(r);
