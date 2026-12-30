@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import PHONE from "./phone.html";
 import HOST from "./host.html";
 import LOGIN from "./login.html";
-import { TOTAL, blank, catalog, clamp, draw, drop, free, give, hex, mix, own, setCards, stages, text, wanted } from "./rules.js";
+import { TOTAL, blank, catalog, clamp, draw, drop, free, give, hex, mix, own, paper, setCards, stages, text, unpaper, wanted } from "./rules.js";
 
 const PRIZES = ["Ambo", "Terna", "Quaterna", "Cinquina", "Tombola", "Tombolino"];
 const MAX_PLAYERS = 300, MAX_CARDS = 24, MAX_STREAMS = 800;
@@ -148,6 +148,8 @@ export class Tombola extends DurableObject {
     let r = { ok: true };
     if (b.op === "draw") { if (b.seen === S.drawn.length) draw(S); }   // evita la doppia estrazione
     else if (b.op === "ok") S.alert = false;
+    else if (b.op === "paper") { if (b.stage === S.stage) paper(S); }   // "stage" evita di segnarne due
+    else if (b.op === "unpaper") unpaper(S);
     else if (b.op === "new") {
       Object.assign(S, { game: hex(4), num: S.num + 1, drawn: [], stage: 0, wins: [], alert: false });
       for (const q of Object.values(S.players)) setCards(S, q, q.want);   // ognuno tiene i suoi numeri

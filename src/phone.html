@@ -82,7 +82,7 @@ function draw(){
  if(!D.cards.length)box.append(el('div','msg',!on?'Sei dentro! Chiedi al banco le tue cartelle: appariranno qui da sole.':'La partita è già iniziata: '+(D.want>1?'avrai le tue '+D.want+' cartelle alla prossima.':D.want?'avrai la tua cartella alla prossima.':'chiedi al banco le cartelle per la prossima.')));
  if(w&&(D.alert||done)){const me=w.who.filter(x=>x.me),nm=D.prizes[w.stage].name;
   if(me.length){const m=el('div','msg win');m.append(el('strong','',nm+'!'),el('span','','Hai vinto con la cartella n. '+me.map(x=>x.card).join(', ')+(w.what?'. Premio: '+w.what:'')+'. Fatti sentire!'+(w.who.length>me.length?' Il premio è diviso con altri.':'')));box.append(m)}
-  else box.append(el('div','msg',nm+' per '+[...new Set(w.who.map(x=>x.card[0]==='T'?'il tabellone':x.name))].join(', ')+'.'));
+  else box.append(el('div','msg',nm+' per '+[...new Set(w.who.map(x=>x.card==='C'?'una cartella di carta':x.card[0]==='T'?'il tabellone':x.name))].join(', ')+'.'));
   const k=D.wins.length;if(seenWin!==null&&seenWin!==k){scrollTo({top:0,behavior:'smooth'});if(me.length&&navigator.vibrate)navigator.vibrate([200,100,200,100,400])}}
  seenWin=D.wins.length;
  const key=D.game+D.cards.map(c=>c.id+c.g).join();

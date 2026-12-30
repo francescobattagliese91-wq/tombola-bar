@@ -92,7 +92,7 @@ export const BOARD = [0, 5, 30, 35, 60, 65].map((s) => [0, 10, 20].map((r) => [1
 export function draw(S) {
   const left = [];
   for (let n = 1; n <= 90; n++) if (!S.drawn.includes(n)) left.push(n);
-  if (!left.length || S.stage >= stages(S) || !Object.keys(S.cards).length) return;
+  if (!left.length || S.stage >= stages(S)) return;   // si gioca anche con sole cartelle di carta
   const n = left[rnd(left.length)], st = S.stage, who = [];
   S.drawn.push(n);
   S.alert = false;
@@ -113,3 +113,17 @@ export function draw(S) {
   }
 }
 
+
+// Premio vinto da una cartella di carta: lo segna chi tiene il tabellone. "C" = carta.
+export function paper(S) {
+  if (!S.drawn.length || S.alert || S.stage >= stages(S)) return;
+  S.wins.push({ stage: S.stage, prize: S.cfg.prizes[S.stage], n: S.drawn.at(-1), who: [{ pid: "", name: "Cartella di carta", card: "C", rows: [], grid: [] }] });
+  S.stage++;
+  S.alert = true;
+}
+export function unpaper(S) {
+  if (!S.alert || S.wins.at(-1)?.who[0].card !== "C") return;
+  S.wins.pop();
+  S.stage--;
+  S.alert = false;
+}
