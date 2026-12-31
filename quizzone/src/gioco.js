@@ -4,9 +4,13 @@ const now=()=>Date.now()/1000,rnd=n=>Math.floor(Math.random()*n),clamp=(v,a,b)=>
 const own=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k)?o[k]:null,ko=t=>{throw new Regola(t)};
 export class Regola extends Error {}
 const nuovoId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
-export const vuota=()=>({v:2,phase:'lobby',step:0,m:0,idx:-1,line:[],teams:{},ans:{},res:{},left:0,end:0,at:0,pause:false,used:[],mine:[],cfg:{n:45,ns:5,nf:10,q:10,secs:0,every:3,phone:true,eq:true,auto:true,voice:true,wait:0,ssid:'',wifi:'',off:[],types:{memoria:true,groviglio:true,colpo:true,mirror:true,fortuna:true},source:'tutte'}});
+export const vuota=()=>({v:2,phase:'lobby',step:0,m:0,idx:-1,line:[],teams:{},ans:{},res:{},left:0,end:0,at:0,pause:false,used:[],mine:[],cfg:{formato:'completa',solo:false,np:2,n:45,ns:5,nf:10,q:10,secs:0,every:3,phone:true,eq:true,auto:true,voice:true,wait:0,ssid:'',wifi:'',off:[],types:{memoria:true,groviglio:true,colpo:true,mirror:true,fortuna:true},source:'tutte'}});
+
+// Durata indicativa in automatico, per il pulsante della regia.
+export const FORMATI={completa:{np:2,n:45,ns:5,nf:10,every:3,solo:false},flash:{np:0,n:35,ns:0,nf:0,every:5,solo:true}};
 
 export function partita(S,online){
+S.cfg={...vuota().cfg,...S.cfg};           // serate salvate prima dei turni flash
 // una domanda lasciata a meta' da un riavvio riparte dalla lettura
 if(['flash','open','closed'].includes(S.phase))Object.assign(S,{phase:'read',ans:{},end:0});
 S.at=S.cfg.auto&&!S.pause&&!['lobby','end'].includes(S.phase)?now()+12:0;
@@ -41,13 +45,15 @@ function pazza(t){const e={t,id:'pazza-'+t+Math.random(),cat:'Domanda pazza',d:0
 function pick(skip,cats,d){let p=bank().filter(q=>!skip.has(q.id)&&!S.cfg.off.includes(q.cat));const f=p.filter(q=>!S.used.includes(q.id));if(f.length)p=f;if(d){const x=p.filter(q=>q.d>=d);if(x.length)p=x}if(cats){const lo=Math.min(...p.map(q=>cats[q.cat]||0));p=p.filter(q=>(cats[q.cat]||0)===lo)}return p[rnd(p.length)]}
 const inLine=()=>new Set(S.line.map(e=>e.id));
 function build(){const skip=new Set,cats={},P=PAZZE.filter(t=>S.cfg.types[t]),line=[];let k=0;const metti=(m,n,ogni,d)=>{for(let i=1;i<=n;i++){let e;if(P.length&&ogni&&i%ogni===0)e=pazza(P[k++%P.length]);else{const q=pick(skip,cats,d);if(!q)return;skip.add(q.id);cats[q.cat]=(cats[q.cat]||0)+1;e=entry(q)}line.push({...e,m})}};
- metti(0,2,0);metti(1,S.cfg.n,5);metti(2,S.cfg.ns,0);metti(3,S.cfg.nf,4,2);S.line=line}
+ metti(0,S.cfg.np,0);metti(1,S.cfg.n,5);metti(2,S.cfg.ns,0);metti(3,S.cfg.nf,4,2);S.line=line}
 // ---- gioco ----
 const cur=()=>S.line[S.idx],ids=()=>Object.keys(S.teams),att=()=>ids().filter(p=>S.teams[p].att),secs=e=>(e.d?SEC[e.d]:12)+S.cfg.secs,mas=e=>e.d?MAX[e.d]:PAZZA,left=()=>S.phase==='open'||S.phase==='flash'?Math.max(0,S.end-now()):S.left;
 function go(p){S.phase=p;S.step++;plan()}
 // Automatico: quanto resta ogni schermata, in secondi. null = aspetta un comando.
+const parte=()=>S.m===1&&!S.line.some(e=>e.m>1)?[S.cfg.formato==='flash'?'Turno flash':'Partita','Si gioca tutti fino alla fine. Giusta: più siete veloci, più punti prendete. Sbagliata: ne perdete. Se non rispondete, zero.']:PARTI[S.m];
+const minuti=c=>{const f=c.formato==='flash',t=c.np+c.n+c.ns+c.nf,g=(c.np>0)+1+(c.ns>0)+(c.nf>0);return Math.round((t*(18.3+(f?0:2)+(10+c.secs)*.9)+Math.floor(t/c.every)*8+g*14)/60)};
 function pace(){const e=cur(),ph=S.phase,c=S.cfg;if(ph==='lobby')return c.wait&&ids().length>1?c.wait*60:null;if(ph==='end')return c.wait?120:null;
- if(ph==='read')return 2.5+(e.t==='normale'?e.q:TYPES[e.t].join('. ')).length/13;if(ph==='part')return 4+PARTI[S.m][1].length/13;return{closed:2.5,reveal:5,punti:6,rank:8,finem:12}[ph]||null}
+ if(ph==='read')return 2.5+(e.t==='normale'?e.q:TYPES[e.t].join('. ')).length/13;if(ph==='part')return 4+parte()[1].length/13;const f=c.formato==='flash';return{closed:2,reveal:f?4:5,punti:f?5:6,rank:8,finem:12}[ph]||null}
 function plan(){const n=S.cfg.auto&&!S.pause?pace():null;S.at=n?now()+n:0}
 function renew(){for(const t of Object.values(S.teams))Object.assign(t,{pts:0,att:true,fin:false,spar:false});pulisci();Object.assign(S,{line:[],idx:-1,m:0,pause:false});go('lobby')}
 const pulisci=()=>Object.assign(S,{ans:{},res:{},left:0,end:0});
@@ -76,14 +82,18 @@ function scade(){return S.phase==='open'?S.end+.35:S.phase==='flash'?S.end:S.at|
 function tick(){const t=scade();if(!t||now()<t)return false;if(S.phase==='open')chiudi();else if(S.phase==='flash')apri();else{S.at=0;S.phase==='end'?renew():advance()}return true}
 function table(){let last=null,pos=0;return Object.entries(S.teams).sort((a,b)=>b[1].att-a[1].att||b[1].pts-a[1].pts||a[1].name.localeCompare(b[1].name)).map(([p,t],i)=>{if(!t.att)return[0,p,t];if(t.pts!==last){pos=i+1;last=t.pts}return[pos,p,t]})}
 // ---- viste ----
-function common(){const e=cur(),ph=S.phase,[i,tot]=ph==='lobby'?[-1,0]:dentro(),d={phase:ph,step:S.step,idx:i,tot,part:PARTI[S.m][0],regola:PARTI[S.m][1],pause:S.pause,wait:S.at?Math.max(0,S.at-now()):0};if(ph==='finem'){const n=ids().filter(p=>S.teams[p].fin).length;d.esito=S.m===1?(n===1?'La prima va in finale':'Le prime '+n+' in finale')+(S.line.some(e=>e.m===2)?', le altre allo spareggio':''):'Dallo spareggio passano in finale le prime due'}
+function common(){const e=cur(),ph=S.phase,[i,tot]=ph==='lobby'?[-1,0]:dentro(),d={phase:ph,step:S.step,idx:i,tot,part:parte()[0],regola:parte()[1],solo:S.cfg.solo,pause:S.pause,wait:S.at?Math.max(0,S.at-now()):0};if(ph==='finem'){const n=ids().filter(p=>S.teams[p].fin).length;d.esito=S.m===1?(n===1?'La prima va in finale':'Le prime '+n+' in finale')+(S.line.some(e=>e.m===2)?', le altre allo spareggio':''):'Dallo spareggio passano in finale le prime due'}
  if(!e||!['read','flash','open','closed','reveal','punti'].includes(ph))return d;Object.assign(d,{t:e.t,name:TYPES[e.t][0],rule:TYPES[e.t][1],cat:e.cat,left:left(),secs:ph==='flash'?e.flash:secs(e),max:mas(e)});
  if(ph!=='flash'&&(ph!=='read'||e.t==='normale'))d.q=e.q;if(['open','closed','reveal','punti'].includes(ph))d.a=e.a;if(ph==='reveal'||ph==='punti')d.r=e.r;if(e.img&&(ph==='flash'||ph==='reveal'||(!e.flash&&(ph==='open'||ph==='closed'))))d.img=e.img;return d}
-function vPlayer(pid){const p=S.teams[pid];if(!p)return{gone:true};const d=common();delete d.img;if(d.phase==='read'||!S.cfg.phone){delete d.q;if(!S.cfg.phone&&d.a)d.a=d.a.map(()=>'')}const tb=table().filter(x=>x[2].att),me=tb.find(x=>x[1]===pid),up=me&&tb.filter(x=>x[2].pts>p.pts).pop();
- d.me={name:p.name,pts:p.pts,pos:me?me[0]:0,of:tb.length,att:p.att,fin:p.fin,spar:p.spar,ans:S.ans[pid]?S.ans[pid].v:null,res:S.res[pid]||null,gap:up?up[2].pts-p.pts:0,ahead:up?up[2].name:''};return d}
+function vPlayer(pid){const p=S.teams[pid];if(!p)return{gone:true};const d=common(),solo=S.cfg.solo,ph=d.phase;if(!solo)delete d.img;if(!solo&&(ph==='read'||!S.cfg.phone)){delete d.q;if(!S.cfg.phone&&d.a)d.a=d.a.map(()=>'')}const tb=table().filter(x=>x[2].att),me=tb.find(x=>x[1]===pid),up=me&&tb.filter(x=>x[2].pts>p.pts).pop();
+ d.me={name:p.name,pts:p.pts,pos:me?me[0]:0,of:tb.length,att:p.att,fin:p.fin,spar:p.spar,ans:S.ans[pid]?S.ans[pid].v:null,res:S.res[pid]||null,gap:up?up[2].pts-p.pts:0,ahead:up?up[2].name:''};
+ // senza schermo grande le classifiche arrivano sui telefoni
+ if(solo){if(ph==='punti')d.top=tb.filter(x=>S.res[x[1]]).map(x=>({r:S.res[x[1]],n:x[2].name,me:x[1]===pid})).sort((a,b)=>b.r.d-a.r.d).slice(0,5).map(x=>({pos:x.r.pos,name:x.n,v:x.r.d,s:x.r.s,me:x.me}));
+  if(['rank','finem','end'].includes(ph))d.top=tb.slice(0,10).map(([pos,i,t])=>({pos,name:t.name,v:t.pts,me:i===pid}));if(ph==='lobby')d.quanti=ids().length}
+ return d}
 function vHost(){const d=common(),e=cur(),R=['reveal','punti'].includes(S.phase),c={};Object.assign(d,{cfg:S.cfg,types:Object.fromEntries(Object.entries(TYPES).map(([k,v])=>[k,v[0]]))});
  d.teams=table().map(([pos,id,t])=>({id,pos:pos||'–',name:t.name,pts:t.pts,att:t.att,fin:t.fin,on:!!online(id),in:!!S.ans[id],res:R&&S.res[id]||null,v:R&&S.ans[id]?S.ans[id].v:null}));
- if(e&&d.t)d.key=e.a[e.r];every().forEach(q=>{const x=c[q.cat]||(c[q.cat]={name:q.cat,n:0,new:0});x.n++;if(!S.used.includes(q.id))x.new++});d.cats=Object.values(c).sort((a,b)=>a.name.localeCompare(b.name));d.mine=S.mine.length;return d}
+ if(e&&d.t)d.key=e.a[e.r];every().forEach(q=>{const x=c[q.cat]||(c[q.cat]={name:q.cat,n:0,new:0});x.n++;if(!S.used.includes(q.id))x.new++});d.cats=Object.values(c).sort((a,b)=>a.name.localeCompare(b.name));d.mine=S.mine.length;const g=S.cfg,pz=PAZZE.some(t=>g.types[t]);d.min=Object.fromEntries(Object.entries(FORMATI).map(([k,f])=>[k,minuti(k===g.formato?g:{...g,...f,formato:k})]));d.serve=g.np+g.n+g.ns+g.nf-(pz?Math.floor(g.n/5)+Math.floor(g.nf/4):0);d.disp=bank().filter(q=>!g.off.includes(q.cat)).length;return d}
 // ---- comandi ----
 
 function freeName(b){const u=new Set(Object.values(S.teams).map(t=>t.name.toLowerCase()));let n=b;for(let i=2;u.has(n.toLowerCase());i++)n=b+' '+i;return n}
@@ -97,7 +107,9 @@ function host(b){const o=b.op,t=own(S.teams,b.id),first=S.phase==='lobby'?0:S.id
  if(o==='next'){advance();if(S.phase==='lobby')ko(nada)}else if(o==='void')vuoto();else if(o==='stop'){if(['part','read','punti','rank'].includes(S.phase))finePartita()}
  else if(o==='new'){if(b.teams)S.teams={};renew()}
  else if(o==='pause'){S.pause=!S.pause;plan()}
- else if(o==='cfg'){const c=S.cfg,x=b.c;c.n=clamp(x.n,1,60);c.ns=clamp(x.ns,0,20);c.nf=clamp(x.nf,0,40);c.q=clamp(x.q,1,30);c.secs=clamp(x.secs,0,60);c.every=clamp(x.every,1,20);c.phone=!!x.phone;c.eq=!!x.eq;c.ssid=text(x.ssid,32);c.wifi=text(x.wifi,63);c.off=Array.isArray(x.off)?x.off.slice(0,200).map(y=>text(y,30)):[];c.types=Object.fromEntries(PAZZE.map(t=>[t,!!(x.types||{})[t]]));c.source=['tutte','mie','pronte'].includes(x.source)?x.source:'tutte';c.auto=!!x.auto;c.voice=!!x.voice;c.wait=clamp(x.wait,0,60);plan()}
+ else if(o==='formato'&&own(FORMATI,b.f)){if(S.phase!=='lobby')ko('Prima finisci la partita, o premi Nuova partita.');Object.assign(S.cfg,FORMATI[b.f],{formato:b.f});S.line=[];plan()}
+ else if(o==='solo')S.cfg.solo=!!b.v;
+ else if(o==='cfg'){const c=S.cfg,x=b.c,K=()=>JSON.stringify([c.np,c.n,c.ns,c.nf,c.off,c.types,c.source]),era=K();c.np=clamp(x.np,0,5);c.n=clamp(x.n,1,60);c.ns=clamp(x.ns,0,20);c.nf=clamp(x.nf,0,40);c.q=clamp(x.q,1,30);c.secs=clamp(x.secs,0,60);c.every=clamp(x.every,1,20);c.phone=!!x.phone;c.eq=!!x.eq;c.ssid=text(x.ssid,32);c.wifi=text(x.wifi,63);c.off=Array.isArray(x.off)?x.off.slice(0,200).map(y=>text(y,30)):[];c.types=Object.fromEntries(PAZZE.map(t=>[t,!!(x.types||{})[t]]));c.source=['tutte','mie','pronte'].includes(x.source)?x.source:'tutte';c.auto=!!x.auto;c.voice=!!x.voice;c.wait=clamp(x.wait,0,60);if(S.phase==='lobby'&&K()!==era)S.line=[];plan()}
  else if(o==='build'){if(S.phase!=='lobby')ko('La partita è già iniziata.');build();if(!S.line.length)ko(nada)}
  else if(o==='swap'&&free){const e=S.line[i];S.line[i]={...(e.t==='normale'?entry(pick(inLine())||ko('Non ci sono altre domande.')):pazza(e.t)),m:e.m}}
  else if(o==='type'&&free&&own(TYPES,b.t)){const e=S.line[i];S.line[i]={...(b.t==='normale'?entry(pick(inLine())||ko('Non ci sono altre domande.')):pazza(b.t)),m:e.m}}

@@ -127,5 +127,22 @@ export const BANK = [
 ["Campania", "Quanti metri è alto il Vesuvio?", 1281, 3, "metri"],
 ["Curiosità", "Quante caselle ha una scacchiera?", 64, 3, "caselle"],
 ["Cinema e TV", "Come si chiama il pupazzo rosso di «Striscia la notizia»?", ["Gabibbo", "Uan", "Five", "Topo Gigio", "Dodò"], 1],
-["Storia", "In quale mese del 1946 gli italiani votarono tra monarchia e repubblica?", ["Giugno", "Aprile", "Settembre", "Marzo", "Dicembre"], 2]
+["Storia", "In quale mese del 1946 gli italiani votarono tra monarchia e repubblica?", ["Giugno", "Aprile", "Settembre", "Marzo", "Dicembre"], 2],
+["Feste e Capodanno", "Quale legume si mangia a Capodanno perché porta soldi?", ["Lenticchie", "Ceci", "Fagioli", "Fave", "Piselli"], 1],
+["Feste e Capodanno", "Quanti chicchi d’uva si mangiano in Spagna a mezzanotte?", ["12", "7", "10", "24", "31"], 2],
+["Feste e Capodanno", "Quale santo si festeggia il 31 dicembre?", ["San Silvestro", "Santo Stefano", "San Nicola", "Sant’Ambrogio", "San Biagio"], 1],
+["Feste e Capodanno", "In quale città si tiene il concerto di Capodanno dei Wiener Philharmoniker?", ["Vienna", "Salisburgo", "Berlino", "Venezia", "Praga"], 1],
+["Feste e Capodanno", "In quale piazza di New York scende la sfera di Capodanno?", ["Times Square", "Union Square", "Madison Square", "Washington Square", "Columbus Circle"], 1],
+["Feste e Capodanno", "Quale Paese del Pacifico è tra i primi al mondo a festeggiare l’anno nuovo?", ["Kiribati", "Giappone", "Indonesia", "Filippine", "Cile"], 2],
+["Feste e Capodanno", "Di che colore si porta l’intimo a Capodanno in Italia?", ["Rosso", "Verde", "Oro", "Bianco", "Nero"], 1],
+["Feste e Capodanno", "Di quale Paese è originario il canto «Auld Lang Syne»?", ["Scozia", "Irlanda", "Norvegia", "Canada", "Danimarca"], 3],
+["Feste e Capodanno", "Nello zodiaco cinese, quale animale viene subito dopo il Cavallo?", ["Capra", "Drago", "Maiale", "Tigre", "Gallo"], 3],
+["Feste e Capodanno", "Di quale città è tipico il panettone?", ["Milano", "Verona", "Torino", "Bologna", "Genova"], 1],
+["Feste e Capodanno", "Di quale città è tipico il pandoro?", ["Verona", "Milano", "Padova", "Bergamo", "Siena"], 1],
+["Feste e Capodanno", "Di quale città sono tipici gli struffoli?", ["Napoli", "Palermo", "Roma", "Bari", "Firenze"], 1],
+["Feste e Capodanno", "Quale papa introdusse il calendario che usiamo oggi?", ["Gregorio XIII", "Sisto V", "Giulio II", "Pio V", "Leone X"], 3],
+["Feste e Capodanno", "Da quale dio romano prende il nome gennaio?", ["Giano", "Giove", "Giunone", "Marte", "Saturno"], 2],
+["Feste e Capodanno", "In quale Paese si trova la regione dello Champagne?", ["Francia", "Belgio", "Svizzera", "Lussemburgo", "Spagna"], 1],
+["Feste e Capodanno", "Quale film con Eddie Murphy e Dan Aykroyd passa in TV quasi ogni vigilia di Natale?", ["Una poltrona per due", "Il principe cerca moglie", "Beverly Hills Cop", "48 ore", "Ghostbusters"], 1],
+["Feste e Capodanno", "Quale insaccato si serve con le lenticchie al cenone?", ["Cotechino", "Mortadella", "Bresaola", "Speck", "’Nduja"], 1]
 ];

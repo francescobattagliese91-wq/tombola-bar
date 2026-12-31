@@ -1211,7 +1211,7 @@ const PERSO='Collegamento perso. Controlla la connessione, riprovo da solo…';
 let pid=store.get('pid'),es,D,heard=0,fine=0,shown='',sent=null,draft='';
 function showJoin(){D=null;shown='';$('play').hidden=true;$('join').hidden=false;$('off').hidden=true;$('name').value=store.get('name')||''}
 function open_(){if(es)es.close();if(!pid)return showJoin();heard=Date.now();es=new EventSource('/events?pid='+encodeURIComponent(pid));
- es.onmessage=e=>{heard=Date.now();const d=JSON.parse(e.data);if(d.wait){$('off').textContent='Aspetto lo schermo del quiz…';$('off').hidden=false;return}$('off').hidden=true;if(d.gone){es.close();pid=null;store.set('pid',null);return showJoin()}
+ es.onmessage=e=>{heard=Date.now();const d=JSON.parse(e.data);if(d.wait===true){$('off').textContent='Aspetto lo schermo del quiz…';$('off').hidden=false;return}$('off').hidden=true;if(d.gone){es.close();pid=null;store.set('pid',null);return showJoin()}
   fine=d.phase==='open'||d.phase==='flash'?performance.now()+d.left*1000:0;if(!D||D.step!==d.step){sent=null;draft=''}D=d;draw()};
  es.onerror=()=>{if(pid){$('off').textContent=PERSO;$('off').hidden=false}}}
 setInterval(()=>{if(pid&&Date.now()-heard>28000)open_()},4000);
