@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Il Quizzone Matto</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20120%20124%22%20aria-hidden%3D%22true%22%3E%3Cg%20stroke%3D%22%230c1230%22%20stroke-width%3D%223.5%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2280%22%20r%3D%2240%22%20fill%3D%22%23ffc82e%22/%3E%3Cpath%20d%3D%22M30%2046V58Q60%2042%2090%2058V46Z%22%20fill%3D%22%238b3fd9%22/%3E%3Cpath%20d%3D%22M60%208L114%2030L60%2052L6%2030Z%22%20fill%3D%22%238b3fd9%22/%3E%3Cpath%20d%3D%22M60%2030Q90%2032%20104%2040V60%22%20fill%3D%22none%22/%3E%3Ccircle%20cx%3D%22104%22%20cy%3D%2264%22%20r%3D%226%22%20fill%3D%22%23d8232f%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2276%22%20r%3D%2215%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2277%22%20cy%3D%2274%22%20r%3D%2212%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M34%2095Q60%20106%2088%2090Q84%20114%2060%20114Q40%20114%2034%2095Z%22%20fill%3D%22%237d0b14%22/%3E%3Cpath%20d%3D%22M58%20113C56%20103%2074%2099%2077%20108C79%20114%2076%20121%2069%20121C62%20121%2059%20118%2058%20113Z%22%20fill%3D%22%23ff7d8a%22/%3E%3C/g%3E%3Cg%20fill%3D%22%230c1230%22%20font-family%3D%22Futura%2CAvenir%20Next%2Csystem-ui%2Csans-serif%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%3E%3Ctext%20x%3D%2244%22%20y%3D%2284.500%22%20font-size%3D%2224%22%20transform%3D%22rotate%28-12%2044%2076%29%22%3E%3F%3C/text%3E%3Ctext%20x%3D%2277%22%20y%3D%2281%22%20font-size%3D%2220%22%20transform%3D%22rotate%2814%2077%2074%29%22%3E%21%3C/text%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--blu:#1238a8;--notte:#0a1f63;--sun:#ffc82e;--ink:#0c1230;--A:#d8232f;--B:#0e8a50;--C:#c25a00;--D:#8b3fd9;--E:#c2187a;color-scheme:light}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:46px;border:0;border-radius:12px;padding:0 16px;font-weight:700;background:var(--notte);color:#fff}
+button.go{background:var(--sun);color:var(--ink)}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.f,h1,h2{font-family:Futura,"Avenir Next",system-ui,Roboto,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.brand{display:flex;align-items:center;gap:.35em;font-size:16px;line-height:1}.brand svg{width:3em;height:3.1em;flex:none}.bn{font-family:Futura,"Avenir Next",system-ui,sans-serif;font-weight:700;font-size:1.25em;white-space:nowrap}.bm span{display:inline-block;color:var(--sun)}.by{font-size:.8em;font-weight:600;margin-top:.35em;white-space:nowrap}
+.brand.big1{font-size:19px}.brand.big1 svg{width:4.4em;height:4.5em}.brand.big1 .bt{display:block;font-size:1.05em}.brand.big1 .bm{display:block;font-size:2em}.brand.big1 .by{margin-top:.5em}
+.err{background:#fff;color:#b5121b;font-weight:700;border-radius:10px;padding:10px 14px}
+#off{position:fixed;inset:auto 0 0;background:#fff;color:#b5121b;font-weight:700;text-align:center;padding:12px;z-index:20}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--blu);color:#fff;font:17px/1.4 "Avenir Next",Avenir,system-ui,Roboto,sans-serif;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+#join{max-width:520px;margin:auto;padding:9vh 18px 40px;display:grid;gap:22px}#join p{margin:0;font-size:19px}form,label{display:grid;gap:8px;font-weight:600}form{gap:16px}
+input{background:#fff;color:var(--ink);border:0;border-radius:12px;padding:0 16px;height:58px;font-size:21px;width:100%}form .go{min-height:58px;font-size:20px}
+#play{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+header{background:var(--notte);padding:10px 16px;display:flex;align-items:center;gap:12px}header b{flex:1;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pos{font-size:14px;opacity:.9}#pts{font-size:26px}
+#bar{height:10px;background:var(--notte)}#bar i{display:block;height:100%;width:100%;background:var(--sun);transform-origin:left}
+#st{flex:1;display:flex;flex-direction:column;gap:14px;padding:16px;max-width:620px;width:100%;margin:auto}#st>p{margin:0}
+.mid{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px}.mid h1{font-size:clamp(36px,11vw,56px)}.mid p{margin:0;font-size:19px;max-width:24em}.cat{font-weight:700;font-size:19px;color:var(--sun)}
+.q{font-size:20px;font-weight:600;line-height:1.3}
+.opts{flex:1;display:grid;gap:12px;grid-auto-rows:1fr}.opts.due{grid-template-columns:1fr 1fr}.o{min-height:76px;border-radius:16px;display:flex;align-items:center;gap:14px;text-align:left;font-size:20px;line-height:1.2;padding:10px 16px}.o i{font:700 38px/1 Futura,"Avenir Next",sans-serif;min-width:1em;text-align:center}.due .o{justify-content:center}.due .o i{font-size:72px}
+.o0{background:var(--A)}.o1{background:var(--B)}.o2{background:var(--C)}.o3{background:var(--D)}.o4{background:var(--E)}.o.dim{opacity:.25!important}.o.sel{outline:5px solid #fff;outline-offset:-5px;opacity:1!important}
+.vf .o{justify-content:center;font-size:34px}.vf .o i{display:none}
+.buz{flex:1;border-radius:50%;aspect-ratio:1;max-width:min(82vw,56vh);width:100%;flex:none;margin:auto;background:var(--A);font:700 min(13vw,64px)/1 Futura,"Avenir Next",sans-serif;box-shadow:0 14px 0 #8d1119}.buz:active{transform:translateY(10px);box-shadow:0 4px 0 #8d1119}
+.bets{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}.bets button{min-height:72px;font-size:28px}.bets .on,.jol.on{background:var(--sun);color:var(--ink)}
+.jol{width:100%;min-height:64px;font-size:18px}
+.esito{border-radius:18px;padding:26px 20px;width:100%;text-align:center}.si{background:var(--B)}.no{background:var(--A)}.ni{background:var(--notte)}.esito h1{font-size:clamp(40px,14vw,72px)}.esito p{margin:8px 0 0;font-size:19px}
+</style></head><body>
+<main id="join" hidden><div data-brand="big1"></div><p>Un telefono per squadra. Scegliete un nome e siete in gioco.</p>
+<form id="f"><label>Nome della squadra<input id="name" maxlength="24" autocomplete="off" required></label><div class="err" id="je" role="alert" hidden></div><button class="go">Entriamo</button></form></main>
+<div id="play" hidden><header><b id="nm"></b><span id="pos"></span><span class="f" id="pts"></span></header><div id="bar"><i id="bi"></i></div><main id="st" aria-live="polite"></main></div>
+<div id="off" role="status" hidden></div>
+<script>
+const $=i=>document.getElementById(i);
+function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids.filter(k=>k!=null&&k!==''));return e}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error||'Errore');return d}
+// Marchio: la stessa pallina matta della tombola, con il cappello da laureato e gli occhi "? !"
+const LOGO=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 124" aria-hidden="true"><g stroke="#0c1230" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><circle cx="60" cy="80" r="40" fill="#ffc82e"/><path d="M30 46V58Q60 42 90 58V46Z" fill="#8b3fd9"/><path d="M60 8L114 30L60 52L6 30Z" fill="#8b3fd9"/><path d="M60 30Q90 32 104 40V60" fill="none"/><circle cx="104" cy="64" r="6" fill="#d8232f"/><circle cx="44" cy="76" r="15" fill="#fff"/><circle cx="77" cy="74" r="12" fill="#fff"/><path d="M34 95Q60 106 88 90Q84 114 60 114Q40 114 34 95Z" fill="#7d0b14"/><path d="M58 113C56 103 74 99 77 108C79 114 76 121 69 121C62 121 59 118 58 113Z" fill="#ff7d8a"/></g><g fill="#0c1230" font-family="Futura,Avenir Next,system-ui,sans-serif" font-weight="700" text-anchor="middle"><text x="44" y="84.500" font-size="24" transform="rotate(-12 44 76)">?</text><text x="77" y="81" font-size="20" transform="rotate(14 77 74)">!</text></g></svg>`;
+function brand(cls){const b=el('div','brand '+(cls||'')),w=el('div'),n=el('div','bn'),m=el('span','bm');b.innerHTML=LOGO;[...'Matto'].forEach((x,i)=>{const s=el('span','',x);s.style.transform='rotate('+[-9,7,-6,9,-8][i]+'deg) translateY('+[0,-6,4,-5,3][i]+'%)';m.append(s)});m.setAttribute('aria-hidden','true');n.setAttribute('role','img');n.setAttribute('aria-label','Il Quizzone Matto');n.append(el('span','bt','Il Quizzone '),m);w.append(n,el('div','by','di FrancescoB e Rinox'));b.append(w);return b}
+document.querySelectorAll('[data-brand]').forEach(x=>x.replaceWith(brand(x.dataset.brand)));
+const num=n=>String(n).replace('-','−').replace(/\B(?=(\d{3})+$)/g,'.'),sgn=n=>(n>0?'+':'')+num(n),anno=(n,u)=>u?num(n)+' '+u:String(n),L='ABCDE',tempo=s=>s.toFixed(2).replace('.',',')+' s';
+const awake=()=>{if(!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake,{once:true});awake();
+const store={get(k){try{return localStorage.getItem('quizzone-'+k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem('quizzone-'+k):localStorage.setItem('quizzone-'+k,v)}catch(e){}}};
+const mineQr=/^#s=([\w-]{10,40})$/.exec(location.hash);if(mineQr){store.set('pid',mineQr[1]);history.replaceState(null,'','/')}
+const PERSO='Collegamento perso. Controlla la connessione, riprovo da solo…';
+let pid=store.get('pid'),es,D,heard=0,fine=0,shown='',sent=null,draft='';
+function showJoin(){D=null;shown='';$('play').hidden=true;$('join').hidden=false;$('off').hidden=true;$('name').value=store.get('name')||''}
+function open_(){if(es)es.close();if(!pid)return showJoin();heard=Date.now();es=new EventSource('/events?pid='+encodeURIComponent(pid));
+ es.onmessage=e=>{heard=Date.now();const d=JSON.parse(e.data);if(d.wait){$('off').textContent='Aspetto lo schermo del quiz…';$('off').hidden=false;return}$('off').hidden=true;if(d.gone){es.close();pid=null;store.set('pid',null);return showJoin()}
+  fine=d.phase==='open'||d.phase==='flash'?performance.now()+d.left*1000:0;if(!D||D.step!==d.step){sent=null;draft=''}D=d;draw()};
+ es.onerror=()=>{if(pid){$('off').textContent=PERSO;$('off').hidden=false}}}
+setInterval(()=>{if(pid&&Date.now()-heard>28000)open_()},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pid)open_()});
+$('f').onsubmit=async e=>{e.preventDefault();$('je').hidden=true;try{const name=$('name').value;const r=await post('/api/join',{name});pid=r.pid;store.set('pid',pid);store.set('name',name);open_()}catch(x){$('je').textContent=x instanceof TypeError?'Non raggiungo il quiz. Controlla la connessione.':x.message;$('je').hidden=false}};
+const act=(u,b)=>post('/api/'+u,{pid,step:D.step,...b});
+function buzzz(p){if(navigator.vibrate)navigator.vibrate(p)}
+function tick(){const o=fine?Math.max(0,(fine-performance.now())/1000/D.secs):0;$('bi').style.transform='scaleX('+Math.min(1,o)+')';requestAnimationFrame(tick)}
+function mid(...k){return el('div','mid',...k)}const h=t=>el('h1','',t),p=t=>el('p','',t);
+async function rispondi(v){if(sent!==null)return;sent=v;buzzz(40);draw(1);try{await act('answer',{v})}catch(x){if(x instanceof TypeError){sent=null;draw(1)}}}
+function draw(force){const m=D.me,k=JSON.stringify({...D,left:0});$('join').hidden=true;$('play').hidden=false;$('nm').textContent=m.name;$('pts').textContent=num(m.pts);$('pos').textContent=m.pos&&D.idx>=0&&m.of>1?m.pos+'º su '+m.of:'';
+ if(k===shown&&!force)return;const ph=D.phase,prima=shown&&JSON.parse(shown);shown=k;const S=$('st'),put=(...x)=>S.replaceChildren(...x.filter(Boolean)),dom=D.q?el('p','q',D.q):'',paz=D.t&&D.t!=='normale';
+ if(ph==='lobby')return put(mid(h('Siete dentro!'),p('Guardate lo schermo: si comincia tra poco.')));
+ if(ph==='end'){put(mid(el('span','cat','Fine della serata'),h(m.pos===1?'Avete vinto!':m.pos?m.pos+'º in finale':'Grazie!'),p(m.pos?num(m.pts)+' punti in finale.':'Questa volta la finale è andata alle altre. Alla prossima!')));if(m.pos===1)buzzz([200,100,200,100,400]);return}
+ if(!m.att)return put(mid(el('span','cat',D.part),h(m.fin?'Siete in finale!':'Fate il tifo'),p(m.fin?'Questo spareggio è per le altre squadre. Riposatevi.':'La vostra gara finisce qui.')));
+ if(ph==='part')return put(mid(el('span','cat','Si gioca'),h(D.part),p(D.regola)));
+ if(ph==='read')return put(mid(el('span','cat',D.cat),h(paz?'Domanda pazza':'Occhio allo schermo'),p(paz?D.rule:'Le risposte e il tempo partono insieme.')));
+ if(ph==='flash')return put(mid(h('Guardate bene!'),p('L’immagine sparisce tra pochi secondi.')));
+ if(ph==='open'||ph==='closed'){const op=ph==='open',s=m.ans!==null?m.ans:sent,o=el('div','opts'+(D.a[0]?'':' due'),...D.a.map((t,i)=>{const b=el('button','o o'+i+(s===i?' sel':s!==null||!op?' dim':''),el('i','',L[i]),t);b.disabled=s!==null||!op;if(!t)b.setAttribute('aria-label','Risposta '+L[i]);b.onclick=()=>rispondi(i);return b}));
+  return put(dom,o,p(s!==null?'Risposta inviata, non si cambia più.':op?'':'Tempo scaduto.'))}
+ if(ph==='reveal'||ph==='punti'){const r=m.res,giu=D.a&&D.a[D.r]?D.a[D.r]:'la '+L[D.r];if(prima&&prima.phase==='closed'&&r&&r.ok)buzzz([80,60,80]);
+  return put(mid(el('div','esito '+(r?r.ok?'si':'no':'ni'),h(r?sgn(r.d):'0'),p(r?(r.ok?'Risposta giusta':'Risposta sbagliata')+' in '+tempo(r.s):'Non avete risposto: niente guadagnato, niente perso.')),r&&r.ok?'':p('Risposta giusta: '+giu),ph==='punti'&&r&&r.pos?p(r.pos+'º su questa domanda.'):'',m.pos>1&&m.ahead?p(m.pos+'º in classifica, a '+num(m.gap)+' punti da '+m.ahead+'.'):m.of>1&&m.pts>0?p('Siete in testa!'):''))}
+ if(ph==='rank')return put(mid(el('span','cat','Classifica generale'),h(m.pos+'º posto'),p(num(m.pts)+' punti'+(m.ahead?', a '+num(m.gap)+' da '+m.ahead:''))));
+ if(ph==='finem')return put(mid(el('span','cat','Fine: '+D.part),h(m.fin?'Siete in finale!':m.spar?'Spareggio!':'Eliminati'),p(m.fin?'Avete chiuso al '+m.pos+'º posto.':m.spar?m.pos+'º posto: avete ancora una possibilità, si riparte da zero.':m.pos+'º posto: questa volta non basta.')));
+}
+open_();tick();
+</script></body></html>

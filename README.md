@@ -1,11 +1,8 @@
 # Il Quizzone Matto
 
-Quiz a squadre da bar, di FrancescoB e Rinox. Lo schermo sta sul computer, i telefoni fanno da pulsantiera.
+Quiz a squadre da bar, di FrancescoB e Rinox. Questo ramo contiene solo il quiz: la tombola è nel ramo `main`.
 
-- `/` telefoni delle squadre
-- `/tabellone` schermo grande
-- `/regia` telecomando del presentatore
+- `quizzone/` versione online per Cloudflare: i telefoni entrano anche con i dati mobili
+- `quiz.py` versione per il Mac, sullo stesso Wi-Fi
 
-[Attiva su Render](https://render.com/deploy?repo=https://github.com/francescobattagliese91-wq/tombola-bar/tree/quiz)
-
-Questo ramo contiene solo il quiz. La tombola è nel ramo `main`.
+[Attiva su Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/francescobattagliese91-wq/tombola-bar/tree/quiz/quizzone)
